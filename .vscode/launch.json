@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug Bevy Game",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin=neon_shooter_bevy"
+        ],
+        "filter": {
+          "name": "neon_shooter_bevy",
+          "kind": "bin"
+        }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+use bevy::prelude::*;
+use crate::components::*;
+
+pub struct DamagePlugin;
+
+impl Plugin for DamagePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (
+                apply_player_damage,
+                apply_enemy_damage,
+                handle_player_death,
+            )
+                .run_if(in_state(GameState::InGame)),
+        );
+    }
+}
+
+pub fn apply_enemy_damage(
+    mut commands: Commands,
+    mut query_player: Query<(&Transform, &mut PlayerStats), With<Player>>,
+    query_projectiles: Query<(Entity, &Transform, &Projectile), (With<Laser>, Without<Dead>)>,
+) {
+    let Ok((player_transform, mut player_stats)) = query_player.single_mut() else {
+        return;
+    };
+
+    for (projectile_entity, projectile_transform, projectile) in &query_projectiles {
+        if projectile.owner != ProjectileOwner::Enemy {
+            continue;
+        }
+
+        if projectile_transform.translation.distance(player_transform.translation) > 25.0 {
+            continue;
+        }
+
+        let mut remaining = projectile.damage;
+        if player_stats.shield > 0 {
+            let absorbed = remaining.min(player_stats.shield);
+            player_stats.shield -= absorbed;
+            remaining -= absorbed;
+        }
+
+        if remaining > 0 {
+            player_stats.health = player_stats.health.saturating_sub(remaining);
+        }
+
+        mark_dead(&mut commands, projectile_entity);
+    }
+}
+
+pub fn apply_player_damage(
+    mut commands: Commands,
+    mut query_player: Query<(&Transform, &mut PlayerStats), With<Player>>,
+    query_enemy: Query<(Entity, &Transform, &EnemyType), (With<Enemy>, Without<Dead>)>,
+) {
+    let Ok((player_transform, mut player_stats)) = query_player.single_mut() else {
+        return;
+    };
+
+    for (enemy_entity, enemy_transform, _) in &query_enemy {
+        let hit_distance = 28.0;
+        if enemy_transform.translation.distance(player_transform.translation) < hit_distance {
+            let mut remaining = 1u32;
+            if player_stats.shield > 0 {
+                let absorbed = remaining.min(player_stats.shield);
+                player_stats.shield -= absorbed;
+                remaining -= absorbed;
+            }
+            if remaining > 0 {
+                player_stats.health = player_stats.health.saturating_sub(remaining);
+            }
+            mark_dead(&mut commands, enemy_entity);
+            break;
+        }
+    }
+}
+
+pub fn handle_player_death(
+    mut next_state: ResMut<NextState<GameState>>,
+    player_query: Query<&PlayerStats, With<Player>>,
+) {
+    for player_stats in &player_query {
+        if player_stats.health > 0 {
+            return;
+        }
+    }
+
+    next_state.set(GameState::GameOver);
+}
