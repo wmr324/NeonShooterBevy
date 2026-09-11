@@ -15,7 +15,7 @@ pub const BOUNDS_Y: f32 = ARENA_HEIGHT / 2.0 - 20.0; // Marginesy Y
 pub enum GameState {
     #[default]
     Menu, // Menu startowe
-    InGame, // Moment gry
+    InGame,   // Moment gry
     GameOver, // Ekran końca gry
 }
 // ----
@@ -102,7 +102,6 @@ pub struct Laser;
 #[derive(Component)]
 pub struct MenuText;
 
-
 #[derive(Component)]
 pub struct Chasing;
 
@@ -181,7 +180,6 @@ pub struct Score(pub u32);
 // Globalny zasób punktów.
 // Jest współdzielony między systemami i można go modyfikować.
 
-
 #[derive(Component)]
 pub struct ScoreText;
 
@@ -194,7 +192,6 @@ pub struct Speed(pub f32);
 pub struct Velocity(pub Vec3);
 // Określa kierunek i wektor ruchu.
 // Wartość jest dodawana do Transform::translation.
-
 
 #[derive(Resource)]
 pub struct FireRateTimer(pub Timer);
@@ -239,4 +236,3 @@ impl Default for FireRateTimer {
         Self(Timer::from_seconds(0.15, TimerMode::Repeating))
     }
 }
-

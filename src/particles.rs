@@ -1,14 +1,15 @@
-use bevy::prelude::*;
 use crate::components::*;
+use bevy::prelude::*;
 use rand::RngExt;
 
 pub struct ParticlePlugin;
 
 impl Plugin for ParticlePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (
-            update_particles,
-        ).run_if(in_state(GameState::InGame)));
+        app.add_systems(
+            Update,
+            (update_particles,).run_if(in_state(GameState::InGame)),
+        );
     }
 }
 
@@ -32,7 +33,10 @@ pub fn spawn_burst(
             OnGameScreen,
             Velocity(velocity),
             Speed(speed),
-            Lifetime(Timer::from_seconds(rng.random_range(0.5..1.2), TimerMode::Once)),
+            Lifetime(Timer::from_seconds(
+                rng.random_range(0.5..1.2),
+                TimerMode::Once,
+            )),
             Mesh2d(meshes.add(Rectangle::new(size, size))),
             MeshMaterial2d(materials.add(ColorMaterial::from(color))),
             Transform::from_translation(position),
@@ -43,12 +47,22 @@ pub fn spawn_burst(
 fn update_particles(
     mut commands: Commands,
     time: Res<Time>,
-    mut query: Query<(Entity, &mut Transform, &Velocity, &Speed, &mut Lifetime, &mut MeshMaterial2d<ColorMaterial>), (With<Particle>, Without<Dead>)>,
+    mut query: Query<
+        (
+            Entity,
+            &mut Transform,
+            &Velocity,
+            &Speed,
+            &mut Lifetime,
+            &mut MeshMaterial2d<ColorMaterial>,
+        ),
+        (With<Particle>, Without<Dead>),
+    >,
     mut materials: ResMut<Assets<ColorMaterial>>,
 ) {
     for (entity, mut transform, velocity, speed, mut lifetime, material_handle) in &mut query {
         lifetime.0.tick(time.delta());
-        
+
         if lifetime.0.is_finished() {
             commands.entity(entity).insert(Dead);
             continue;
@@ -56,7 +70,7 @@ fn update_particles(
 
         // Move
         transform.translation += velocity.0 * speed.0 * time.delta_secs();
-        
+
         // Fade out
         if let Some(mut material) = materials.get_mut(material_handle.0.id()) {
             let pct = lifetime.0.fraction_remaining();

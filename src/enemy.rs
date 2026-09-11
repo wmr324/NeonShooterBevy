@@ -1,25 +1,26 @@
+use crate::components::*;
+use crate::projectile::spawn_projectile;
 use bevy::math::VectorSpace;
 use bevy::prelude::*;
 use rand::RngExt;
-use crate::components::*;
-use crate::projectile::spawn_projectile;
 
 #[derive(Component)]
 pub struct EnemyPlugin;
 
 impl Plugin for EnemyPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<EnemySpawnTimer>()
-           .add_systems(
-               Update,
-               (move_chasing_system,
-                   move_sinusoidal_system,
-                   move_strafing_system,
-                   enemy_shooting,
-                   spawn_enemy_wave,
-                enemy_offscreen_despawn)
-                   .run_if(in_state(GameState::InGame)),
-           );
+        app.init_resource::<EnemySpawnTimer>().add_systems(
+            Update,
+            (
+                move_chasing_system,
+                move_sinusoidal_system,
+                move_strafing_system,
+                enemy_shooting,
+                spawn_enemy_wave,
+                enemy_offscreen_despawn,
+            )
+                .run_if(in_state(GameState::InGame)),
+        );
     }
 }
 
@@ -45,7 +46,6 @@ const ENEMY_WAVE_SIZE: usize = 2;
 const MAX_ACTIVE_ENEMIES: usize = 10;
 const SPAWN_DISTANCE_FROM_EDGE: f32 = 200.0;
 
-
 // Statystyki wrogów (prędkość, HP, spawn chance)
 pub const SCOUT_SPEED: f32 = 320.0;
 pub const SCOUT_HP: u32 = 1;
@@ -63,8 +63,6 @@ pub const GIGA_SPEED: f32 = 80.0;
 pub const GIGA_HP: u32 = 15;
 pub const GIGA_SPAWN_CHANCE: i32 = 10; // 90-100%
 
-
-
 // Kolory wrogów
 pub const SCOUT_COLOR: Color = Color::LinearRgba(LinearRgba::new(10.0, 0.0, 0.5, 1.0)); // Czerwony
 pub const SHOOTER_COLOR: Color = Color::LinearRgba(LinearRgba::new(10.0, 0.0, 5.0, 1.0)); // Czerwony
@@ -78,7 +76,10 @@ pub fn enemy_shooting(
     mut materials: ResMut<Assets<ColorMaterial>>,
     time: Res<Time>,
     query_player: Query<&Transform, With<Player>>,
-    mut query_enemy: Query<(&Transform, &EnemyType, &mut EnemyFireTimer), (With<Enemy>, Without<Dead>)>,
+    mut query_enemy: Query<
+        (&Transform, &EnemyType, &mut EnemyFireTimer),
+        (With<Enemy>, Without<Dead>),
+    >,
 ) {
     let Ok(player_transform) = query_player.single() else {
         return;
@@ -118,10 +119,15 @@ pub fn enemy_shooting(
 pub fn move_chasing_system(
     time: Res<Time>,
     query_player: Query<&Transform, With<Player>>,
-    mut query_enemy: Query<(&mut Transform, &Speed), (With<Enemy>, With<Chasing>, Without<Player>, Without<Dead>)>,
+    mut query_enemy: Query<
+        (&mut Transform, &Speed),
+        (With<Enemy>, With<Chasing>, Without<Player>, Without<Dead>),
+    >,
 ) {
-    let Ok(player_transform) = query_player.single() else { return };
-    
+    let Ok(player_transform) = query_player.single() else {
+        return;
+    };
+
     for (mut transform, speed) in &mut query_enemy {
         let dir = (player_transform.translation - transform.translation).normalize_or_zero();
         transform.translation += dir * speed.0 * time.delta_secs();
@@ -131,7 +137,10 @@ pub fn move_chasing_system(
 // 2. SYSTEM SINUSOIDALNY (Fala)
 pub fn move_sinusoidal_system(
     time: Res<Time>,
-    mut query_enemy: Query<(&mut Transform, &Speed, &Sinusoidal), (With<Enemy>, Without<Player>, Without<Dead>)>,
+    mut query_enemy: Query<
+        (&mut Transform, &Speed, &Sinusoidal),
+        (With<Enemy>, Without<Player>, Without<Dead>),
+    >,
 ) {
     let t = time.elapsed_secs();
     for (mut transform, speed, sin_data) in &mut query_enemy {
@@ -142,9 +151,13 @@ pub fn move_sinusoidal_system(
         // Ruch boczny (oscylacja)
         let side = Vec3::new(-forward.y, forward.x, 0.0);
         let offset = (t * sin_data.frequency).sin() * sin_data.amplitude;
-        
+
         // Zastosowanie tylko zmiany do pozycji (pochodna sinusa daje kierunek boczny)
-        let sine_move = side * (t * sin_data.frequency).cos() * sin_data.amplitude * sin_data.frequency * time.delta_secs();
+        let sine_move = side
+            * (t * sin_data.frequency).cos()
+            * sin_data.amplitude
+            * sin_data.frequency
+            * time.delta_secs();
         transform.translation += sine_move;
     }
 }
@@ -153,9 +166,14 @@ pub fn move_sinusoidal_system(
 pub fn move_strafing_system(
     time: Res<Time>,
     query_player: Query<&Transform, (With<Player>, Without<Dead>)>,
-    mut query_enemy: Query<(&mut Transform, &Speed, &Strafing), (With<Enemy>, Without<Player>, Without<Dead>)>,
+    mut query_enemy: Query<
+        (&mut Transform, &Speed, &Strafing),
+        (With<Enemy>, Without<Player>, Without<Dead>),
+    >,
 ) {
-    let Ok(player_transform) = query_player.single() else { return };
+    let Ok(player_transform) = query_player.single() else {
+        return;
+    };
 
     for (mut transform, speed, strafe) in &mut query_enemy {
         let to_player = player_transform.translation - transform.translation;
@@ -201,15 +219,39 @@ pub fn spawn_enemy_wave(
         let roll = rng.random_range(0..100);
 
         let (enemy_type, speed, hp, size, color) = if roll < SCOUT_SPAWN_CHANCE {
-            (EnemyType::Scout, SCOUT_SPEED, SCOUT_HP, SCOUT_SIZE, SCOUT_COLOR)
+            (
+                EnemyType::Scout,
+                SCOUT_SPEED,
+                SCOUT_HP,
+                SCOUT_SIZE,
+                SCOUT_COLOR,
+            )
         } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE {
-            (EnemyType::Shooter, SHOOTER_SPEED, SHOOTER_HP, SHOOTER_SIZE, SHOOTER_COLOR)
+            (
+                EnemyType::Shooter,
+                SHOOTER_SPEED,
+                SHOOTER_HP,
+                SHOOTER_SIZE,
+                SHOOTER_COLOR,
+            )
         } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE + MEDIUM_SPAWN_CHANCE {
-            (EnemyType::Medium, MEDIUM_SPEED, MEDIUM_HP, MEDIUM_SIZE, MEDIUM_COLOR)
-        } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE
-            + MEDIUM_SPAWN_CHANCE + GIGA_SPAWN_CHANCE
+            (
+                EnemyType::Medium,
+                MEDIUM_SPEED,
+                MEDIUM_HP,
+                MEDIUM_SIZE,
+                MEDIUM_COLOR,
+            )
+        } else if roll
+            < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE + MEDIUM_SPAWN_CHANCE + GIGA_SPAWN_CHANCE
         {
-            (EnemyType::GigaTank, GIGA_SPEED, GIGA_HP, GIGA_SIZE, GIGA_COLOR)
+            (
+                EnemyType::GigaTank,
+                GIGA_SPEED,
+                GIGA_HP,
+                GIGA_SIZE,
+                GIGA_COLOR,
+            )
         } else {
             unreachable!("Szanse pojawiania się wrogów powinny sumować się do 100");
         };
@@ -251,7 +293,7 @@ pub fn spawn_enemy_wave(
             EnemyType::Shooter => {
                 // Strzelcy trzymają dystans 300px
                 entity_builder.insert(Strafing {
-                    target_dist: 300.0,
+                    target_dist: 150.0,
                     clockwise: rng.random_bool(0.5),
                 });
             }
@@ -273,9 +315,6 @@ pub fn spawn_enemy_wave(
             }
         }
     }
-
-
-    
 }
 
 pub fn enemy_offscreen_despawn(
@@ -283,11 +322,13 @@ pub fn enemy_offscreen_despawn(
     query: Query<(Entity, &Transform), (With<Enemy>, Without<Player>, Without<Dead>)>,
 ) {
     let margin = 400.0; // Jak daleko od krawędzi wróg musi być, by zniknąć
-    
+
     for (entity, transform) in &query {
         let pos = transform.translation;
-        if pos.x < -BOUNDS_X - margin || pos.x > BOUNDS_X + margin ||
-           pos.y < -BOUNDS_Y - margin || pos.y > BOUNDS_Y + margin 
+        if pos.x < -BOUNDS_X - margin - SPAWN_DISTANCE_FROM_EDGE - 1000.0
+            || pos.x > BOUNDS_X + margin + SPAWN_DISTANCE_FROM_EDGE + 1000.0
+            || pos.y < -BOUNDS_Y - margin - SPAWN_DISTANCE_FROM_EDGE - 1000.0
+            || pos.y > BOUNDS_Y + margin + SPAWN_DISTANCE_FROM_EDGE + 1000.0
         {
             // Używamy Twojego kontraktu z components.rs - mark_dead
             // To pozwoli systemowi despawn_dead w main.rs posprzątać encję

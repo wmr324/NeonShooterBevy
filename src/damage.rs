@@ -1,5 +1,5 @@
-use bevy::prelude::*;
 use crate::components::*;
+use bevy::prelude::*;
 
 pub struct DamagePlugin;
 
@@ -7,11 +7,7 @@ impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (
-                apply_player_damage,
-                apply_enemy_damage,
-                handle_player_death,
-            )
+            (apply_player_damage, apply_enemy_damage, handle_player_death)
                 .run_if(in_state(GameState::InGame)),
         );
     }
@@ -31,7 +27,11 @@ pub fn apply_enemy_damage(
             continue;
         }
 
-        if projectile_transform.translation.distance(player_transform.translation) > 25.0 {
+        if projectile_transform
+            .translation
+            .distance(player_transform.translation)
+            > 25.0
+        {
             continue;
         }
 
@@ -61,7 +61,11 @@ pub fn apply_player_damage(
 
     for (enemy_entity, enemy_transform, _) in &query_enemy {
         let hit_distance = 28.0;
-        if enemy_transform.translation.distance(player_transform.translation) < hit_distance {
+        if enemy_transform
+            .translation
+            .distance(player_transform.translation)
+            < hit_distance
+        {
             let mut remaining = 1u32;
             if player_stats.shield > 0 {
                 let absorbed = remaining.min(player_stats.shield);

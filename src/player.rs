@@ -1,6 +1,6 @@
-use bevy::prelude::*;
 use crate::components::*;
 use crate::weapons::WeaponState;
+use bevy::prelude::*;
 
 pub struct PlayerPlugin;
 
@@ -20,8 +20,6 @@ const PLAYER_TRIANGLE_TOP: f32 = 20.0;
 const PLAYER_TRIANGLE_BASE: f32 = 15.0;
 const PLAYER_COLOR: Color = Color::LinearRgba(LinearRgba::new(0.0, 5.0, 10.0, 1.0)); // Zielony neon
 // ----
-
-
 
 /// Spawnuje gracza w pozycji startowej
 pub fn spawn_player(
@@ -62,11 +60,11 @@ pub fn player_movement(
                 let cursor_offset = cursor_pos - screen_center;
                 // Odwróć Y: ekran ma Y rosnący w dół, świat gry ma Y rosnący w górę
                 let cursor_world = Vec2::new(cursor_offset.x, -cursor_offset.y);
-                
+
                 // Oblicz kąt od gracza do myszy
                 let player_pos = transform.translation.xy();
                 let direction = cursor_world - player_pos;
-                
+
                 if direction.length() > 0.1 {
                     // Ustaw rotację gracza żeby patrzył na mysz
                     let angle = direction.y.atan2(direction.x) - std::f32::consts::FRAC_PI_2;
@@ -77,7 +75,7 @@ pub fn player_movement(
 
         // Ruch z klawiatury (bezwzględne kierunki)
         let mut direction = Vec3::ZERO;
-        
+
         // W/Up: górę, S/Down: dół
         if keyboard_input.pressed(KeyCode::KeyW) || keyboard_input.pressed(KeyCode::ArrowUp) {
             direction.y += 1.0;

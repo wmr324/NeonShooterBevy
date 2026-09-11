@@ -1,20 +1,15 @@
-use bevy::prelude::*;
 use crate::components::*;
+use bevy::prelude::*;
 
 pub struct PowerupPlugin;
 
 impl Plugin for PowerupPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<PowerupSpawnTimer>()
-            .add_systems(
-                Update,
-                (
-                    update_powerups,
-                    spawn_random_powerup,
-                    pickup_powerup,
-                )
-                    .run_if(in_state(GameState::InGame)),
-            );
+        app.init_resource::<PowerupSpawnTimer>().add_systems(
+            Update,
+            (update_powerups, spawn_random_powerup, pickup_powerup)
+                .run_if(in_state(GameState::InGame)),
+        );
     }
 }
 
@@ -37,10 +32,7 @@ impl Default for WeaponState {
     }
 }
 
-pub fn apply_powerup_to_player(
-    player_stats: &mut PlayerStats,
-    kind: PowerupKind,
-) {
+pub fn apply_powerup_to_player(player_stats: &mut PlayerStats, kind: PowerupKind) {
     match kind {
         PowerupKind::RapidFire => {
             player_stats.fire_rate_multiplier = (player_stats.fire_rate_multiplier * 1.15).min(2.5);
@@ -69,13 +61,16 @@ pub fn update_powerups(
 ) {
     for (mut transform, powerup) in &mut query {
         transform.translation.y += 30.0 * time.delta_secs();
-        transform.rotation = Quat::from_rotation_z(time.elapsed_secs() * 2.0 + match powerup.kind {
-            PowerupKind::RapidFire => 0.0,
-            PowerupKind::SpreadShot => 1.2,
-            PowerupKind::PierceShot => 2.3,
-            PowerupKind::Shield => 3.5,
-            PowerupKind::Heal => 4.7,
-        });
+        transform.rotation = Quat::from_rotation_z(
+            time.elapsed_secs() * 2.0
+                + match powerup.kind {
+                    PowerupKind::RapidFire => 0.0,
+                    PowerupKind::SpreadShot => 1.2,
+                    PowerupKind::PierceShot => 2.3,
+                    PowerupKind::Shield => 3.5,
+                    PowerupKind::Heal => 4.7,
+                },
+        );
     }
 }
 
@@ -131,7 +126,11 @@ pub fn pickup_powerup(
     };
 
     for (powerup_entity, powerup_transform, powerup) in &query_powerups {
-        if powerup_transform.translation.distance(player_transform.translation) < 30.0 {
+        if powerup_transform
+            .translation
+            .distance(player_transform.translation)
+            < 30.0
+        {
             apply_powerup_to_player(&mut stats, powerup.kind);
             mark_dead(&mut commands, powerup_entity);
 

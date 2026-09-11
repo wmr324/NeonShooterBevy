@@ -1,16 +1,14 @@
-use bevy::prelude::*;
 use crate::components::*;
+use bevy::prelude::*;
 
 pub struct ProjectilePlugin;
 
 impl Plugin for ProjectilePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FireRateTimer>()
-           .add_systems(
-               Update,
-               (shoot_laser, laser_movement, laser_lifetime)
-                   .run_if(in_state(GameState::InGame)),
-           );
+        app.init_resource::<FireRateTimer>().add_systems(
+            Update,
+            (shoot_laser, laser_movement, laser_lifetime).run_if(in_state(GameState::InGame)),
+        );
     }
 }
 
@@ -28,8 +26,8 @@ pub fn shoot_laser(
 ) {
     fire_timer.0.tick(time.delta());
 
-    let is_shooting = keyboard_input.pressed(KeyCode::Space)
-        || mouse_input.pressed(MouseButton::Left);
+    let is_shooting =
+        keyboard_input.pressed(KeyCode::Space) || mouse_input.pressed(MouseButton::Left);
 
     if is_shooting && fire_timer.0.is_finished() {
         if let Ok((player_transform, player_stats)) = query_player.single() {
@@ -62,7 +60,9 @@ pub fn shoot_laser(
             }
 
             let fire_delay = 0.15 / player_stats.fire_rate_multiplier.max(0.5);
-            fire_timer.0.set_duration(std::time::Duration::from_secs_f32(fire_delay));
+            fire_timer
+                .0
+                .set_duration(std::time::Duration::from_secs_f32(fire_delay));
 
             commands.spawn((
                 AudioPlayer::new(audio_handles.laser_shot.clone()),
@@ -85,7 +85,11 @@ pub fn spawn_projectile(
     pierce: u8,
 ) {
     commands.spawn((
-        Projectile { owner, damage, pierce },
+        Projectile {
+            owner,
+            damage,
+            pierce,
+        },
         Laser,
         OnGameScreen,
         Speed(speed),
