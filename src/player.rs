@@ -1,4 +1,6 @@
 use crate::components::*;
+use crate::config::BOUNDS_X;
+use crate::config::BOUNDS_Y;
 use crate::weapons::WeaponState;
 use bevy::prelude::*;
 

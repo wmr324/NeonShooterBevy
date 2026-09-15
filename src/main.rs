@@ -5,22 +5,27 @@ use bevy::window::WindowResolution;
 mod background;
 mod collision;
 mod components;
+mod config;
 mod damage;
 mod enemy;
 mod particles;
 mod player;
 mod projectile;
+mod resources;
 mod ui;
 mod weapons;
 
 use background::*;
 use collision::*;
 use components::*;
+use config::*;
+pub use config::*;
 use damage::*;
 use enemy::*;
 use particles::*;
 use player::*;
 use projectile::*;
+pub use resources::*;
 use ui::*;
 use weapons::*;
 
@@ -65,8 +70,10 @@ fn spawn_level(
     mut materials: ResMut<Assets<ColorMaterial>>,
     asset_server: Res<AssetServer>,
     mut score: ResMut<Score>,
+    mut wave_state: ResMut<WaveState>,
 ) {
     score.0 = 0;
+    wave_state.start_wave(1);
 
     // Kamera dla gry
     commands.spawn((Camera2d, Bloom::default(), OnGameScreen));
@@ -78,29 +85,7 @@ fn spawn_level(
     // Spawnuj gracza
     spawn_player(&mut commands, &mut meshes, &mut materials);
 
-    // UI Wyniku (HUD)
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                top: Val::Px(20.0),
-                left: Val::Px(20.0),
-                ..default()
-            },
-            OnGameScreen,
-        ))
-        .with_children(|parent| {
-            parent.spawn((
-                Text::new("Wynik: 0"),
-                TextFont {
-                    font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
-                    font_size: FontSize::Px(30.0),
-                    ..default()
-                },
-                TextColor(Color::WHITE),
-                ScoreText,
-            ));
-        });
+    setup_hud(&mut commands, &asset_server);
 }
 
 fn despawn_screen(mut commands: Commands, query: Query<Entity, With<OnGameScreen>>) {

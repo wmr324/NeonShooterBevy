@@ -1,4 +1,5 @@
 use crate::components::*;
+use crate::resources::{FireRateTimer, GameAudioHandles};
 use bevy::prelude::*;
 
 pub struct ProjectilePlugin;

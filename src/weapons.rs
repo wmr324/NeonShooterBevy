@@ -1,4 +1,5 @@
 use crate::components::*;
+use crate::resources::PowerupSpawnTimer;
 use bevy::prelude::*;
 
 pub struct PowerupPlugin;

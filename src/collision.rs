@@ -1,7 +1,8 @@
 use crate::components::*;
-use crate::enemy::{GIGA_RADIUS, MEDIUM_RADIUS, SCOUT_RADIUS, SHOOTER_RADIUS};
+use crate::config::{GIGA_RADIUS, MEDIUM_RADIUS, SCOUT_RADIUS, SHOOTER_RADIUS};
 use crate::particles::spawn_burst;
 use crate::player::PLAYER_RADIUS;
+use crate::resources::Score;
 use bevy::prelude::*;
 
 pub struct CollisionPlugin;

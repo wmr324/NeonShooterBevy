@@ -1,6 +1,7 @@
 use crate::components::*;
+use crate::config::*;
 use crate::projectile::spawn_projectile;
-use bevy::math::VectorSpace;
+use crate::resources::{EnemySpawnTimer, WaveState};
 use bevy::prelude::*;
 use rand::RngExt;
 
@@ -9,66 +10,27 @@ pub struct EnemyPlugin;
 
 impl Plugin for EnemyPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<EnemySpawnTimer>().add_systems(
-            Update,
-            (
-                move_chasing_system,
-                move_sinusoidal_system,
-                move_strafing_system,
-                enemy_shooting,
-                spawn_enemy_wave,
-                enemy_offscreen_despawn,
-            )
-                .run_if(in_state(GameState::InGame)),
-        );
+        app.init_resource::<EnemySpawnTimer>()
+            .init_resource::<WaveState>()
+            .add_systems(
+                Update,
+                (
+                    update_wave_progression,
+                    move_chasing_system,
+                    move_sinusoidal_system,
+                    move_strafing_system,
+                    enemy_shooting,
+                    spawn_enemy_wave,
+                    enemy_offscreen_despawn,
+                )
+                    .run_if(in_state(GameState::InGame)),
+            );
     }
 }
-
-// -- STAŁE WROGÓW --
-// Rozmiary
-pub const SCOUT_SIZE: Vec2 = Vec2::new(20.0, 20.0);
-pub const SHOOTER_SIZE: Vec2 = Vec2::new(20.0, 20.0);
-pub const MEDIUM_SIZE: Vec2 = Vec2::new(40.0, 40.0);
-pub const GIGA_SIZE: Vec2 = Vec2::new(80.0, 80.0);
-
-// Radiusy kolizji
-pub const SCOUT_RADIUS: f32 = SCOUT_SIZE.x / 1.5;
-pub const SHOOTER_RADIUS: f32 = SHOOTER_SIZE.x / 1.5;
-pub const MEDIUM_RADIUS: f32 = MEDIUM_SIZE.x / 1.5;
-pub const GIGA_RADIUS: f32 = GIGA_SIZE.x / 1.5;
 
 // Wymiary trójkąta wrogiego strzelca
 const SHOOTER_TRIANGLE_TOP: f32 = 16.0;
 const SHOOTER_TRIANGLE_BASE: f32 = 12.0;
-
-// Parametry spawnowania wrogów
-const ENEMY_WAVE_SIZE: usize = 2;
-const MAX_ACTIVE_ENEMIES: usize = 10;
-const SPAWN_DISTANCE_FROM_EDGE: f32 = 200.0;
-
-// Statystyki wrogów (prędkość, HP, spawn chance)
-pub const SCOUT_SPEED: f32 = 320.0;
-pub const SCOUT_HP: u32 = 1;
-pub const SCOUT_SPAWN_CHANCE: i32 = 50; // 0-50%
-
-pub const SHOOTER_SPEED: f32 = 180.0;
-pub const SHOOTER_HP: u32 = 1;
-pub const SHOOTER_SPAWN_CHANCE: i32 = 20; // 50-70%
-
-pub const MEDIUM_SPEED: f32 = 180.0;
-pub const MEDIUM_HP: u32 = 3;
-pub const MEDIUM_SPAWN_CHANCE: i32 = 20; // 70-90%
-
-pub const GIGA_SPEED: f32 = 80.0;
-pub const GIGA_HP: u32 = 15;
-pub const GIGA_SPAWN_CHANCE: i32 = 10; // 90-100%
-
-// Kolory wrogów
-pub const SCOUT_COLOR: Color = Color::LinearRgba(LinearRgba::new(10.0, 0.0, 0.5, 1.0)); // Czerwony
-pub const SHOOTER_COLOR: Color = Color::LinearRgba(LinearRgba::new(10.0, 0.0, 5.0, 1.0)); // Czerwony
-pub const MEDIUM_COLOR: Color = Color::LinearRgba(LinearRgba::new(5.0, 0.0, 10.0, 1.0)); // Purpurowy
-pub const GIGA_COLOR: Color = Color::LinearRgba(LinearRgba::new(10.0, 2.0, 0.0, 1.0)); // Pomarańczowy
-// ----
 
 pub fn enemy_shooting(
     mut commands: Commands,
@@ -198,123 +160,139 @@ pub fn move_strafing_system(
     }
 }
 
+pub fn update_wave_progression(
+    mut wave_state: ResMut<WaveState>,
+    mut spawn_timer: ResMut<EnemySpawnTimer>,
+    active_enemies: Query<Entity, (With<Enemy>, Without<Dead>)>,
+) {
+    if !wave_state.is_wave_cleared(active_enemies.iter().count()) {
+        return;
+    }
+
+    let next_wave = wave_state.current_wave + 1;
+    wave_state.start_wave(next_wave);
+    spawn_timer.0.reset();
+    spawn_timer.0.set_duration(std::time::Duration::from_secs_f32(wave_state.spawn_interval));
+}
+
 pub fn spawn_enemy_wave(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
-    query_enemies: Query<&Enemy>,
+    query_enemies: Query<Entity, (With<Enemy>, Without<Dead>)>,
     time: Res<Time>,
     mut spawn_timer: ResMut<EnemySpawnTimer>,
+    mut wave_state: ResMut<WaveState>,
 ) {
     spawn_timer.0.tick(time.delta());
-    if !spawn_timer.0.is_finished() || query_enemies.iter().count() >= MAX_ACTIVE_ENEMIES {
+
+    if !spawn_timer.0.is_finished() || !wave_state.can_spawn_more() {
         return;
     }
 
-    let enemies_to_spawn = ENEMY_WAVE_SIZE.min(MAX_ACTIVE_ENEMIES - query_enemies.iter().count());
+    if query_enemies.iter().count() >= MAX_ACTIVE_ENEMIES {
+        return;
+    }
+
     let mut rng = rand::rng();
+    let spawn_pos = random_edge_spawn_position(&mut rng);
+    let roll = rng.random_range(0..100);
 
-    for _ in 0..enemies_to_spawn {
-        let spawn_pos = random_edge_spawn_position(&mut rng);
-        let roll = rng.random_range(0..100);
+    let (enemy_type, speed, hp, size, color) = if roll < SCOUT_SPAWN_CHANCE {
+        (
+            EnemyType::Scout,
+            SCOUT_SPEED,
+            SCOUT_HP,
+            SCOUT_SIZE,
+            SCOUT_COLOR,
+        )
+    } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE {
+        (
+            EnemyType::Shooter,
+            SHOOTER_SPEED,
+            SHOOTER_HP,
+            SHOOTER_SIZE,
+            SHOOTER_COLOR,
+        )
+    } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE + MEDIUM_SPAWN_CHANCE {
+        (
+            EnemyType::Medium,
+            MEDIUM_SPEED,
+            MEDIUM_HP,
+            MEDIUM_SIZE,
+            MEDIUM_COLOR,
+        )
+    } else if roll
+        < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE + MEDIUM_SPAWN_CHANCE + GIGA_SPAWN_CHANCE
+    {
+        (
+            EnemyType::GigaTank,
+            GIGA_SPEED,
+            GIGA_HP,
+            GIGA_SIZE,
+            GIGA_COLOR,
+        )
+    } else {
+        unreachable!("Szanse pojawiania się wrogów powinny sumować się do 100");
+    };
 
-        let (enemy_type, speed, hp, size, color) = if roll < SCOUT_SPAWN_CHANCE {
-            (
-                EnemyType::Scout,
-                SCOUT_SPEED,
-                SCOUT_HP,
-                SCOUT_SIZE,
-                SCOUT_COLOR,
-            )
-        } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE {
-            (
-                EnemyType::Shooter,
-                SHOOTER_SPEED,
-                SHOOTER_HP,
-                SHOOTER_SIZE,
-                SHOOTER_COLOR,
-            )
-        } else if roll < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE + MEDIUM_SPAWN_CHANCE {
-            (
-                EnemyType::Medium,
-                MEDIUM_SPEED,
-                MEDIUM_HP,
-                MEDIUM_SIZE,
-                MEDIUM_COLOR,
-            )
-        } else if roll
-            < SCOUT_SPAWN_CHANCE + SHOOTER_SPAWN_CHANCE + MEDIUM_SPAWN_CHANCE + GIGA_SPAWN_CHANCE
-        {
-            (
-                EnemyType::GigaTank,
-                GIGA_SPEED,
-                GIGA_HP,
-                GIGA_SIZE,
-                GIGA_COLOR,
-            )
-        } else {
-            unreachable!("Szanse pojawiania się wrogów powinny sumować się do 100");
-        };
+    let shape: Mesh = match &enemy_type {
+        EnemyType::Shooter => Triangle2d::new(
+            Vec2::Y * SHOOTER_TRIANGLE_TOP,
+            Vec2::new(-SHOOTER_TRIANGLE_BASE, -SHOOTER_TRIANGLE_BASE),
+            Vec2::new(SHOOTER_TRIANGLE_BASE, -SHOOTER_TRIANGLE_BASE),
+        )
+        .into(),
+        _ => Rectangle::new(size.x, size.y).into(),
+    };
 
-        let shape: Mesh = match &enemy_type {
-            EnemyType::Shooter => Triangle2d::new(
-                Vec2::Y * SHOOTER_TRIANGLE_TOP,
-                Vec2::new(-SHOOTER_TRIANGLE_BASE, -SHOOTER_TRIANGLE_BASE),
-                Vec2::new(SHOOTER_TRIANGLE_BASE, -SHOOTER_TRIANGLE_BASE),
-            )
-            .into(),
-            _ => Rectangle::new(size.x, size.y).into(),
-        };
+    let fire_timer = if matches!(&enemy_type, EnemyType::Shooter) {
+        Timer::from_seconds(1.5, TimerMode::Repeating)
+    } else {
+        Timer::from_seconds(9999.0, TimerMode::Repeating)
+    };
 
-        let fire_timer = if matches!(&enemy_type, EnemyType::Shooter) {
-            Timer::from_seconds(1.5, TimerMode::Repeating)
-        } else {
-            Timer::from_seconds(9999.0, TimerMode::Repeating)
-        };
-
-        let mut entity_builder = commands.spawn((
-            Enemy,
-            enemy_type.clone(),
-            Health(hp),
-            Speed(speed),
-            OnGameScreen,
-            Mesh2d(meshes.add(shape)),
-            MeshMaterial2d(materials.add(ColorMaterial::from(color))),
-            Transform::from_translation(spawn_pos),
-            EnemyFireTimer(fire_timer),
-        ));
-        let direction_to_center = (Vec3::ZERO - spawn_pos).truncate().normalize_or_zero();
-        // PRZYPISYWANIE RUCHU NA PODSTAWIE TYPU
-        match enemy_type {
-            EnemyType::Scout => {
-                // Scouty gonią gracza
-                entity_builder.insert(Chasing);
-            }
-            EnemyType::Shooter => {
-                // Strzelcy trzymają dystans 300px
-                entity_builder.insert(Strafing {
-                    target_dist: 150.0,
-                    clockwise: rng.random_bool(0.5),
-                });
-            }
-            EnemyType::Medium => {
-                // Mediumy latają "zygzakiem" w dół ekranu
-                entity_builder.insert(Sinusoidal {
-                    amplitude: 150.0,
-                    frequency: 5.0,
-                    base_direction: direction_to_center,
-                });
-            }
-            EnemyType::GigaTank => {
-                // GigaTanki latają "zygzakiem" w dół ekranu
-                entity_builder.insert(Sinusoidal {
-                    amplitude: 350.0,
-                    frequency: 5.0,
-                    base_direction: direction_to_center,
-                });
-            }
+    let mut entity_builder = commands.spawn((
+        Enemy,
+        enemy_type.clone(),
+        Health(hp),
+        Speed(speed),
+        OnGameScreen,
+        Mesh2d(meshes.add(shape)),
+        MeshMaterial2d(materials.add(ColorMaterial::from(color))),
+        Transform::from_translation(spawn_pos),
+        EnemyFireTimer(fire_timer),
+    ));
+    let direction_to_center = (Vec3::ZERO - spawn_pos).truncate().normalize_or_zero();
+    match enemy_type {
+        EnemyType::Scout => {
+            entity_builder.insert(Chasing);
+        }
+        EnemyType::Shooter => {
+            entity_builder.insert(Strafing {
+                target_dist: 150.0,
+                clockwise: rng.random_bool(0.5),
+            });
+        }
+        EnemyType::Medium => {
+            entity_builder.insert(Sinusoidal {
+                amplitude: 150.0,
+                frequency: 5.0,
+                base_direction: direction_to_center,
+            });
+        }
+        EnemyType::GigaTank => {
+            entity_builder.insert(Sinusoidal {
+                amplitude: 350.0,
+                frequency: 5.0,
+                base_direction: direction_to_center,
+            });
         }
     }
+
+    wave_state.consume_spawn();
+    spawn_timer.0.reset();
+    spawn_timer.0.set_duration(std::time::Duration::from_secs_f32(wave_state.spawn_interval));
 }
 
 pub fn enemy_offscreen_despawn(

@@ -1,4 +1,5 @@
 use crate::components::*;
+use crate::resources::{Score, WaveState};
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 
@@ -15,6 +16,21 @@ enum MenuAction {
 #[derive(Component)]
 struct OptionsPanel;
 
+#[derive(Component)]
+pub struct WaveText;
+
+#[derive(Component)]
+pub struct HealthText;
+
+#[derive(Component)]
+pub struct ShieldText;
+
+#[derive(Component)]
+pub struct WeaponText;
+
+#[derive(Component)]
+pub struct PowerupsText;
+
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(OnEnter(GameState::Menu), setup_menu)
@@ -27,7 +43,10 @@ impl Plugin for UiPlugin {
                 Update,
                 game_over_input.run_if(in_state(GameState::GameOver)),
             )
-            .add_systems(Update, update_score_ui.run_if(in_state(GameState::InGame)));
+            .add_systems(
+                Update,
+                (update_score_ui, update_hud).run_if(in_state(GameState::InGame)),
+            );
     }
 }
 
@@ -72,6 +91,94 @@ pub fn setup_menu(mut commands: Commands, asset_server: Res<AssetServer>) {
             spawn_menu_button(parent, &asset_server, "OPCJE", MenuAction::Options);
             spawn_menu_button(parent, &asset_server, "WYJŚCIE", MenuAction::Exit);
         });
+}
+
+pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(18.0),
+                left: Val::Px(20.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                ..default()
+            },
+            OnGameScreen,
+        ))
+        .with_children(|hud| {
+            spawn_hud_text(
+                hud,
+                asset_server,
+                "FALA: 1",
+                24.0,
+                Color::srgb(1.0, 0.7, 0.2),
+                Some(WaveText),
+            );
+            spawn_hud_text(
+                hud,
+                asset_server,
+                "WYNIK: 0",
+                24.0,
+                Color::WHITE,
+                Some(ScoreText),
+            );
+            spawn_hud_text(
+                hud,
+                asset_server,
+                "HP: [#####] 5/5",
+                24.0,
+                Color::srgb(0.2, 1.0, 0.4),
+                Some(HealthText),
+            );
+            spawn_hud_text(
+                hud,
+                asset_server,
+                "TARCZA: 0",
+                21.0,
+                Color::srgb(0.3, 0.8, 1.0),
+                Some(ShieldText),
+            );
+            spawn_hud_text(
+                hud,
+                asset_server,
+                "BROŃ: LVL 1",
+                21.0,
+                Color::srgb(1.0, 0.85, 0.25),
+                Some(WeaponText),
+            );
+            spawn_hud_text(
+                hud,
+                asset_server,
+                "ULEPSZENIA: brak",
+                18.0,
+                Color::srgb(0.9, 0.5, 1.0),
+                Some(PowerupsText),
+            );
+        });
+}
+
+fn spawn_hud_text<T: Component>(
+    parent: &mut ChildSpawnerCommands,
+    asset_server: &AssetServer,
+    text: &str,
+    font_size: f32,
+    color: Color,
+    marker: Option<T>,
+) {
+    let mut entity = parent.spawn((
+        Text::new(text),
+        TextFont {
+            font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
+            font_size: FontSize::Px(font_size),
+            ..default()
+        },
+        TextColor(color),
+    ));
+
+    if let Some(marker) = marker {
+        entity.insert(marker);
+    }
 }
 
 fn spawn_menu_button(
@@ -256,6 +363,72 @@ pub fn update_score_ui(score: Res<Score>, mut query_text: Query<&mut Text, With<
     if score.is_changed() {
         if let Ok(mut text) = query_text.single_mut() {
             text.0 = format!("Wynik: {}", score.0);
+        }
+    }
+}
+
+pub fn update_hud(
+    player_query: Query<&PlayerStats, (With<Player>, Without<Dead>)>,
+    wave_state: Res<WaveState>,
+    mut hud_query: Query<(
+        &mut Text,
+        Option<&WaveText>,
+        Option<&HealthText>,
+        Option<&ShieldText>,
+        Option<&WeaponText>,
+        Option<&PowerupsText>,
+    )>,
+) {
+    let Ok(stats) = player_query.single() else {
+        return;
+    };
+
+    let filled = "#".repeat(stats.health as usize);
+    let empty = "-".repeat(stats.max_health.saturating_sub(stats.health) as usize);
+    let wave_text = format!("FALA: {}", wave_state.current_wave);
+    let health_text = format!(
+        "HP: [{}{}] {}/{}",
+        filled, empty, stats.health, stats.max_health
+    );
+    let shield_text = format!("TARCZA: {}", stats.shield);
+    let weapon_text = format!("BROŃ: LVL {}", stats.weapon_level);
+
+    let mut active = Vec::new();
+    if stats.fire_rate_multiplier > 1.0 {
+        active.push(format!("OGIEŃ x{:.2}", stats.fire_rate_multiplier));
+    }
+    if stats.spread_count > 0 {
+        active.push(format!("ROZPRYSK x{}", stats.spread_count));
+    }
+    if stats.pierce_count > 0 {
+        active.push(format!("PRZEBICIE x{}", stats.pierce_count));
+    }
+
+    let powerups_text = if active.is_empty() {
+        "ULEPSZENIA: brak".to_string()
+    } else {
+        format!("ULEPSZENIA: {}", active.join("  |  "))
+    };
+
+    for (
+        mut text,
+        wave_marker,
+        health_marker,
+        shield_marker,
+        weapon_marker,
+        powerups_marker,
+    ) in &mut hud_query
+    {
+        if wave_marker.is_some() {
+            text.0.clone_from(&wave_text);
+        } else if health_marker.is_some() {
+            text.0.clone_from(&health_text);
+        } else if shield_marker.is_some() {
+            text.0.clone_from(&shield_text);
+        } else if weapon_marker.is_some() {
+            text.0.clone_from(&weapon_text);
+        } else if powerups_marker.is_some() {
+            text.0.clone_from(&powerups_text);
         }
     }
 }

@@ -1,15 +1,5 @@
 use bevy::prelude::*;
 
-// --STAŁE--
-// Wymiary areny
-pub const ARENA_WIDTH: f32 = 1200.0; // Szerokość areny
-pub const ARENA_HEIGHT: f32 = 800.0; // Wysokość areny
-
-// Granice ruchu gracza (zostawiamy mały margines od krawędzi)
-pub const BOUNDS_X: f32 = ARENA_WIDTH / 2.0 - 20.0; // Marginesy X
-pub const BOUNDS_Y: f32 = ARENA_HEIGHT / 2.0 - 20.0; // Marginesy Y
-// ----
-
 // -- STANY GRY --
 #[derive(States, Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum GameState {
@@ -61,11 +51,6 @@ pub enum EnemyType {
     Shooter,
     Medium,
     GigaTank,
-}
-
-#[derive(Resource)]
-pub struct GameAudioHandles {
-    pub laser_shot: Handle<AudioSource>,
 }
 
 /// LIFECYCLE CONTRACT:
@@ -175,11 +160,6 @@ pub enum ProjectileOwner {
     Enemy,
 }
 
-#[derive(Resource, Default)]
-pub struct Score(pub u32);
-// Globalny zasób punktów.
-// Jest współdzielony między systemami i można go modyfikować.
-
 #[derive(Component)]
 pub struct ScoreText;
 
@@ -193,23 +173,6 @@ pub struct Velocity(pub Vec3);
 // Określa kierunek i wektor ruchu.
 // Wartość jest dodawana do Transform::translation.
 
-#[derive(Resource)]
-pub struct FireRateTimer(pub Timer);
-// Zasób cooldownu strzału.
-// Timer odlicza czas między kolejnymi pociskami.
-
-#[derive(Resource)]
-pub struct EnemySpawnTimer(pub Timer);
-
-#[derive(Resource)]
-pub struct PowerupSpawnTimer(pub Timer);
-
-impl Default for PowerupSpawnTimer {
-    fn default() -> Self {
-        Self(Timer::from_seconds(7.0, TimerMode::Repeating))
-    }
-}
-
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PowerupKind {
     RapidFire,
@@ -222,17 +185,4 @@ pub enum PowerupKind {
 #[derive(Component)]
 pub struct Powerup {
     pub kind: PowerupKind,
-}
-
-impl Default for EnemySpawnTimer {
-    fn default() -> Self {
-        Self(Timer::from_seconds(3.0, TimerMode::Repeating))
-    }
-}
-
-// Domyślna wartość: strzał co 0.15 sekundy (TimerMode::Repeating oznacza, że po odliczeniu sam się resetuje)
-impl Default for FireRateTimer {
-    fn default() -> Self {
-        Self(Timer::from_seconds(0.15, TimerMode::Repeating))
-    }
 }
