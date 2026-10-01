@@ -28,7 +28,7 @@ impl Plugin for EnemyPlugin {
     }
 }
 
-// Wymiary trójkąta wrogiego strzelca
+// Dimensions of the shooter's triangular mesh
 const SHOOTER_TRIANGLE_TOP: f32 = 16.0;
 const SHOOTER_TRIANGLE_BASE: f32 = 12.0;
 
@@ -77,7 +77,7 @@ pub fn enemy_shooting(
     }
 }
 
-// 1. SYSTEM POŚCIGU (Prosty)
+// Chasing movement
 pub fn move_chasing_system(
     time: Res<Time>,
     query_player: Query<&Transform, With<Player>>,
@@ -96,7 +96,7 @@ pub fn move_chasing_system(
     }
 }
 
-// 2. SYSTEM SINUSOIDALNY (Fala)
+// Sinusoidal movement
 pub fn move_sinusoidal_system(
     time: Res<Time>,
     mut query_enemy: Query<
@@ -106,15 +106,14 @@ pub fn move_sinusoidal_system(
 ) {
     let t = time.elapsed_secs();
     for (mut transform, speed, sin_data) in &mut query_enemy {
-        // Ruch do przodu
+        // Move toward the center-facing direction.
         let forward = sin_data.base_direction.extend(0.0).normalize_or_zero();
         transform.translation += forward * speed.0 * time.delta_secs();
 
-        // Ruch boczny (oscylacja)
+        // Calculate the perpendicular direction for side-to-side movement.
         let side = Vec3::new(-forward.y, forward.x, 0.0);
-        let offset = (t * sin_data.frequency).sin() * sin_data.amplitude;
 
-        // Zastosowanie tylko zmiany do pozycji (pochodna sinusa daje kierunek boczny)
+        // Use the derivative of the sine wave to calculate lateral movement.
         let sine_move = side
             * (t * sin_data.frequency).cos()
             * sin_data.amplitude
@@ -124,7 +123,7 @@ pub fn move_sinusoidal_system(
     }
 }
 
-// 3. SYSTEM STRAFINGU (Utrzymywanie dystansu)
+// Strafing movement keeps the enemy near a target distance while orbiting.
 pub fn move_strafing_system(
     time: Res<Time>,
     query_player: Query<&Transform, (With<Player>, Without<Dead>)>,
@@ -144,14 +143,14 @@ pub fn move_strafing_system(
 
         let mut velocity = Vec3::ZERO;
 
-        // Jeśli za daleko - leć do gracza, jeśli za blisko - uciekaj
+        // Close the gap when too far away, or retreat when too close.
         if dist > strafe.target_dist + 50.0 {
             velocity += dir_to_player;
         } else if dist < strafe.target_dist - 50.0 {
             velocity -= dir_to_player;
         }
 
-        // Krążenie w bok (prostopadle do gracza)
+        // Add sideways movement perpendicular to the direction toward the player.
         let side_dir = Vec3::new(-dir_to_player.y, dir_to_player.x, 0.0);
         let orbit_factor = if strafe.clockwise { 1.0 } else { -1.0 };
         velocity += side_dir * orbit_factor;
@@ -165,6 +164,7 @@ pub fn update_wave_progression(
     mut spawn_timer: ResMut<EnemySpawnTimer>,
     active_enemies: Query<Entity, (With<Enemy>, Without<Dead>)>,
 ) {
+    // A wave is cleared only after every scheduled enemy has spawned and been defeated.
     if !wave_state.is_wave_cleared(active_enemies.iter().count()) {
         return;
     }
@@ -172,7 +172,11 @@ pub fn update_wave_progression(
     let next_wave = wave_state.current_wave + 1;
     wave_state.start_wave(next_wave);
     spawn_timer.0.reset();
-    spawn_timer.0.set_duration(std::time::Duration::from_secs_f32(wave_state.spawn_interval));
+    spawn_timer
+        .0
+        .set_duration(std::time::Duration::from_secs_f32(
+            wave_state.spawn_interval,
+        ));
 }
 
 pub fn spawn_enemy_wave(
@@ -186,6 +190,7 @@ pub fn spawn_enemy_wave(
 ) {
     spawn_timer.0.tick(time.delta());
 
+    // The timer and wave quota must both allow a spawn; the active-enemy cap is checked below.
     if !spawn_timer.0.is_finished() || !wave_state.can_spawn_more() {
         return;
     }
@@ -196,6 +201,7 @@ pub fn spawn_enemy_wave(
 
     let mut rng = rand::rng();
     let spawn_pos = random_edge_spawn_position(&mut rng);
+    // Each threshold includes the chances of all enemy types listed before it.
     let roll = rng.random_range(0..100);
 
     let (enemy_type, speed, hp, size, color) = if roll < SCOUT_SPAWN_CHANCE {
@@ -252,6 +258,7 @@ pub fn spawn_enemy_wave(
         Timer::from_seconds(9999.0, TimerMode::Repeating)
     };
 
+    // Movement behavior is added separately because each enemy type moves differently.
     let mut entity_builder = commands.spawn((
         Enemy,
         enemy_type.clone(),
@@ -290,16 +297,21 @@ pub fn spawn_enemy_wave(
         }
     }
 
+    // Count the spawn only after the enemy has been queued for creation.
     wave_state.consume_spawn();
     spawn_timer.0.reset();
-    spawn_timer.0.set_duration(std::time::Duration::from_secs_f32(wave_state.spawn_interval));
+    spawn_timer
+        .0
+        .set_duration(std::time::Duration::from_secs_f32(
+            wave_state.spawn_interval,
+        ));
 }
 
 pub fn enemy_offscreen_despawn(
     mut commands: Commands,
     query: Query<(Entity, &Transform), (With<Enemy>, Without<Player>, Without<Dead>)>,
 ) {
-    let margin = 400.0; // Jak daleko od krawędzi wróg musi być, by zniknąć
+    let margin = 400.0; // Extra distance beyond the arena before an enemy is removed.
 
     for (entity, transform) in &query {
         let pos = transform.translation;
@@ -308,8 +320,7 @@ pub fn enemy_offscreen_despawn(
             || pos.y < -BOUNDS_Y - margin - SPAWN_DISTANCE_FROM_EDGE - 1000.0
             || pos.y > BOUNDS_Y + margin + SPAWN_DISTANCE_FROM_EDGE + 1000.0
         {
-            // Używamy Twojego kontraktu z components.rs - mark_dead
-            // To pozwoli systemowi despawn_dead w main.rs posprzątać encję
+            // Defer removal to the centralized cleanup system.
             commands.entity(entity).insert(Dead);
         }
     }

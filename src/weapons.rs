@@ -14,6 +14,7 @@ impl Plugin for PowerupPlugin {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Component)]
 pub struct WeaponState {
     pub level: u8,

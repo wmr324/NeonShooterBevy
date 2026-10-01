@@ -1,18 +1,17 @@
 use bevy::prelude::*;
 
-// -- STANY GRY --
+// -- GAME STATES --
 #[derive(States, Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum GameState {
     #[default]
-    Menu, // Menu startowe
-    InGame,   // Moment gry
-    GameOver, // Ekran końca gry
+    Menu, // Main menu
+    InGame,   // Active gameplay
+    GameOver, // Game over screen
 }
 // ----
 
-// -- KOMPONENTY --
-
-// components.rs
+// -- COMPONENTS --
+#[allow(dead_code)]
 #[derive(Bundle)]
 pub struct ProjectileBundle {
     projectile: Projectile,
@@ -26,6 +25,7 @@ pub struct ProjectileBundle {
     transform: Transform,
 }
 
+#[allow(dead_code)]
 #[derive(Bundle)]
 pub struct EnemyBundle {
     enemy: Enemy,
@@ -53,19 +53,12 @@ pub enum EnemyType {
     GigaTank,
 }
 
-/// LIFECYCLE CONTRACT:
+/// ENTITY LIFECYCLE:
 ///
-/// 1. Entities are spawned and marked with their role (Player, Enemy, Laser, Powerup, etc.)
-/// 2. Gameplay systems (collision, damage, movement) run and process these entities
-/// 3. When an entity should be removed:
-///    - Mark it with `Dead` component via `mark_dead(&mut commands, entity)`
-///    - Do NOT despawn directly; Dead entities are ignored by gameplay systems
-/// 4. Only `despawn_dead()` in main.rs removes entities from the world
-///
-/// This ensures:
-/// - No use-after-free bugs
-/// - Clear, single cleanup point
-/// - All gameplay systems are safe to ignore Dead entities (filtered with Without<Dead>)
+/// Gameplay systems mark entities with `Dead` so `despawn_dead` can clean them up.
+/// Queries that should ignore pending removals filter out `Dead` with `Without<Dead>`.
+/// When leaving a game state, `despawn_screen` separately removes entities tagged
+/// with `OnGameScreen`.
 #[derive(Component)]
 pub struct Dead;
 
@@ -81,8 +74,7 @@ pub struct Health(pub u32);
 
 #[derive(Component)]
 pub struct Laser;
-// Komponent sygnalizujący, że to jest pocisk.
-// Używany do ruchu, życia i kolizji.
+// Marks an entity as a projectile for movement, lifetime, and collision systems.
 
 #[derive(Component)]
 pub struct MenuText;
@@ -103,13 +95,13 @@ pub struct Sinusoidal {
     pub base_direction: Vec2,
 }
 
+#[allow(dead_code)]
 #[derive(Component)]
 pub struct Orbiting;
 
 #[derive(Component)]
 pub struct Lifetime(pub Timer);
-// Timer odpowiada za czas życia obiektu.
-// Po zakończeniu licznika obiekt zostaje usunięty.
+// The entity is marked as dead when this timer finishes.
 
 #[derive(Component)]
 pub struct OnGameScreen;
@@ -119,8 +111,7 @@ pub struct Particle;
 
 #[derive(Component)]
 pub struct Player;
-// Marker komponent: oznacza, że ta encja jest graczem.
-// Można ją wyszukać w Query<..., With<Player>>.
+// Marker used to find the player in queries such as `Query<..., With<Player>>`.
 
 #[derive(Component, Clone, Copy, Debug)]
 pub struct PlayerStats {
@@ -165,13 +156,11 @@ pub struct ScoreText;
 
 #[derive(Component)]
 pub struct Speed(pub f32);
-// Przechowuje prędkość obiektu.
-// Działa razem z Velocity przy ruchu w update.
+// Movement speed, applied along `Velocity` by movement systems.
 
 #[derive(Component)]
 pub struct Velocity(pub Vec3);
-// Określa kierunek i wektor ruchu.
-// Wartość jest dodawana do Transform::translation.
+// Movement direction; movement systems add it to `Transform::translation`.
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PowerupKind {

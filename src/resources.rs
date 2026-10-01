@@ -59,8 +59,10 @@ impl Default for WaveState {
 }
 
 impl WaveState {
+    /// Sets the wave size and spawn pace, increasing pressure as waves advance.
     pub fn start_wave(&mut self, wave_number: u32) {
         self.current_wave = wave_number;
+        // Add two enemies per wave and shorten the delay, down to a 0.6-second floor.
         self.wave_size = 5 + (wave_number as usize - 1) * 2;
         self.enemies_spawned = 0;
         self.enemies_remaining = self.wave_size;
@@ -78,6 +80,7 @@ impl WaveState {
         self.enemies_remaining = self.wave_size.saturating_sub(self.enemies_spawned);
     }
 
+    /// A wave is not complete until its full quota has spawned and no enemies remain alive.
     pub fn is_wave_cleared(&self, active_enemies: usize) -> bool {
         self.enemies_spawned >= self.wave_size && active_enemies == 0
     }

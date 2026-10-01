@@ -18,7 +18,6 @@ mod weapons;
 use background::*;
 use collision::*;
 use components::*;
-use config::*;
 pub use config::*;
 use damage::*;
 use enemy::*;
@@ -52,12 +51,12 @@ fn main() {
             CollisionPlugin,
             DamagePlugin,
             PowerupPlugin,
-            UiPlugin, // All UI/Menu/GameOver systems live here now
+            UiPlugin, // Registers menu, HUD, and game-over UI systems.
         ))
         .add_systems(Update, (despawn_dead).run_if(in_state(GameState::InGame)))
-        // Keep ONLY the state transition logic and level spawning here
+        // Keep game-state transitions and level setup in the main app.
         .add_systems(OnEnter(GameState::InGame), spawn_level)
-        // Czyszczenie obiektów przy zmianie stanu
+        // Remove game-screen entities whenever the game state changes.
         .add_systems(OnExit(GameState::Menu), despawn_screen)
         .add_systems(OnExit(GameState::InGame), despawn_screen)
         .add_systems(OnExit(GameState::GameOver), despawn_screen)
@@ -75,14 +74,14 @@ fn spawn_level(
     score.0 = 0;
     wave_state.start_wave(1);
 
-    // Kamera dla gry
+    // Add the gameplay camera and bloom effect.
     commands.spawn((Camera2d, Bloom::default(), OnGameScreen));
 
     commands.insert_resource(GameAudioHandles {
         laser_shot: asset_server.load("sfx/laser_shot.ogg"),
     });
 
-    // Spawnuj gracza
+    // Spawn the player and initialize the HUD.
     spawn_player(&mut commands, &mut meshes, &mut materials);
 
     setup_hud(&mut commands, &asset_server);
@@ -94,10 +93,9 @@ fn despawn_screen(mut commands: Commands, query: Query<Entity, With<OnGameScreen
     }
 }
 
-/// Lifecycle cleanup system: removes all entities marked with Dead.
+/// Removes gameplay entities previously marked with `Dead`.
 ///
-/// This is the ONLY place in the entire game where entities are despawned.
-/// All other systems must use `mark_dead()` to signal removal, never despawn directly.
+/// State-transition cleanup is handled separately by `despawn_screen`.
 fn despawn_dead(mut commands: Commands, query: Query<Entity, With<Dead>>) {
     for entity in &query {
         commands.entity(entity).despawn();

@@ -410,14 +410,8 @@ pub fn update_hud(
         format!("ULEPSZENIA: {}", active.join("  |  "))
     };
 
-    for (
-        mut text,
-        wave_marker,
-        health_marker,
-        shield_marker,
-        weapon_marker,
-        powerups_marker,
-    ) in &mut hud_query
+    for (mut text, wave_marker, health_marker, shield_marker, weapon_marker, powerups_marker) in
+        &mut hud_query
     {
         if wave_marker.is_some() {
             text.0.clone_from(&wave_text);

@@ -78,6 +78,11 @@ pub fn laser_hit_enemy(
                 continue;
             }
 
+            // Another projectile may hit this enemy before deferred commands remove it.
+            if health.0 == 0 {
+                continue;
+            }
+
             if health.0 > projectile.damage {
                 health.0 -= projectile.damage;
                 if projectile.pierce > 0 {
@@ -85,13 +90,13 @@ pub fn laser_hit_enemy(
                     continue;
                 }
 
-                //mark_dead(&mut commands, laser_entity);
                 if let Ok(mut entity_cmds) = commands.get_entity(laser_entity) {
                     entity_cmds.insert(Dead);
                 }
                 break;
             }
 
+            health.0 = 0;
             let mut enemy_color = Color::LinearRgba(LinearRgba::new(10.0, 0.0, 0.0, 1.0));
             if let Some(material) = materials.get(material_handle) {
                 enemy_color = material.color;
@@ -104,7 +109,6 @@ pub fn laser_hit_enemy(
                 enemy_color,
                 20,
             );
-            //mark_dead(&mut commands, enemy_entity);
             if let Ok(mut entity_cmds) = commands.get_entity(enemy_entity) {
                 entity_cmds.insert(Dead);
             }
@@ -118,7 +122,7 @@ pub fn laser_hit_enemy(
                 projectile.pierce -= 1;
                 continue;
             }
-            //mark_dead(&mut commands, laser_entity);
+
             if let Ok(mut entity_cmds) = commands.get_entity(laser_entity) {
                 entity_cmds.insert(Dead);
             }
