@@ -9,7 +9,8 @@ impl Plugin for PowerupPlugin {
         app.init_resource::<PowerupSpawnTimer>().add_systems(
             Update,
             (update_powerups, spawn_random_powerup, pickup_powerup)
-                .run_if(in_state(GameState::InGame)),
+                .run_if(in_state(GameState::InGame))
+                .run_if(in_state(PauseState::Off)),
         );
     }
 }

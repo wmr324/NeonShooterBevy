@@ -45,7 +45,17 @@ impl Plugin for UiPlugin {
             )
             .add_systems(
                 Update,
-                (update_score_ui, update_hud).run_if(in_state(GameState::InGame)),
+                (update_score_ui, update_hud)
+                    .run_if(in_state(GameState::InGame))
+                    .run_if(in_state(PauseState::Off)),
+            )
+            .add_systems(
+                OnEnter(PauseState::On),
+                setup_pause_screen.run_if(in_state(GameState::InGame)),
+            )
+            .add_systems(
+                OnExit(PauseState::On),
+                despawn_pause_screen.run_if(in_state(GameState::InGame)),
             );
     }
 }
@@ -424,5 +434,42 @@ pub fn update_hud(
         } else if powerups_marker.is_some() {
             text.0.clone_from(&powerups_text);
         }
+    }
+}
+
+pub fn setup_pause_screen(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            OnGameScreen,
+            PauseScreen,
+        ))
+        .with_children(|parent| {
+            parent.spawn((
+                Text::new("PAUZA"),
+                TextFont {
+                    font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
+                    font_size: FontSize::Px(60.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.7, 0.7, 0.7)),
+                PauseText,
+            ));
+        });
+}
+
+pub fn despawn_pause_screen(
+    mut commands: Commands,
+    pause_screen_query: Query<Entity, With<PauseScreen>>,
+) {
+    for entity in pause_screen_query {
+        commands.entity(entity).despawn();
     }
 }

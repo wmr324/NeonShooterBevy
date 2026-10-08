@@ -23,7 +23,8 @@ impl Plugin for EnemyPlugin {
                     spawn_enemy_wave,
                     enemy_offscreen_despawn,
                 )
-                    .run_if(in_state(GameState::InGame)),
+                    .run_if(in_state(GameState::InGame))
+                    .run_if(in_state(PauseState::Off)),
             );
     }
 }

@@ -8,7 +8,9 @@ impl Plugin for ProjectilePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<FireRateTimer>().add_systems(
             Update,
-            (shoot_laser, laser_movement, laser_lifetime).run_if(in_state(GameState::InGame)),
+            (shoot_laser, laser_movement, laser_lifetime)
+                .run_if(in_state(GameState::InGame))
+                .run_if(in_state(PauseState::Off)),
         );
     }
 }

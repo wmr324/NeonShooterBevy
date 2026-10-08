@@ -8,7 +8,8 @@ impl Plugin for DamagePlugin {
         app.add_systems(
             Update,
             (apply_player_damage, apply_enemy_damage, handle_player_death)
-                .run_if(in_state(GameState::InGame)),
+                .run_if(in_state(GameState::InGame))
+                .run_if(in_state(PauseState::Off)),
         );
     }
 }

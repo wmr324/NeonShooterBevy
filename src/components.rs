@@ -4,10 +4,17 @@ use bevy::prelude::*;
 #[derive(States, Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum GameState {
     #[default]
-    Menu, // Main menu
+    Menu, // Main menu // Starting Game
     InGame,   // Active gameplay
     GameOver, // Game over screen
 }
+#[derive(States, Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub enum PauseState {
+    #[default]
+    Off,
+    On,
+}
+
 // ----
 
 // -- COMPONENTS --
@@ -108,6 +115,12 @@ pub struct OnGameScreen;
 
 #[derive(Component)]
 pub struct Particle;
+
+#[derive(Component)]
+pub struct PauseScreen;
+
+#[derive(Component)]
+pub struct PauseText;
 
 #[derive(Component)]
 pub struct Player;

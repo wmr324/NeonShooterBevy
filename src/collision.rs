@@ -16,7 +16,8 @@ impl Plugin for CollisionPlugin {
                 laser_hit_enemy,
                 enemy_projectile_hit_player,
             )
-                .run_if(in_state(GameState::InGame)),
+                .run_if(in_state(GameState::InGame))
+                .run_if(in_state(PauseState::Off)),
         );
     }
 }

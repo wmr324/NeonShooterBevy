@@ -41,6 +41,7 @@ fn main() {
         }))
         .insert_resource(ClearColor(Color::BLACK))
         .init_state::<GameState>()
+        .init_state::<PauseState>()
         .init_resource::<Score>()
         .add_plugins((
             BackgroundPlugin,
@@ -55,6 +56,8 @@ fn main() {
         ))
         .add_systems(Update, (despawn_dead).run_if(in_state(GameState::InGame)))
         // Keep game-state transitions and level setup in the main app.
+        .add_systems(Update, (pause_game).run_if(in_state(PauseState::Off)))
+        .add_systems(Update, (resume_game).run_if(in_state(PauseState::On)))
         .add_systems(OnEnter(GameState::InGame), spawn_level)
         // Remove game-screen entities whenever the game state changes.
         .add_systems(OnExit(GameState::Menu), despawn_screen)
@@ -99,5 +102,23 @@ fn despawn_screen(mut commands: Commands, query: Query<Entity, With<OnGameScreen
 fn despawn_dead(mut commands: Commands, query: Query<Entity, With<Dead>>) {
     for entity in &query {
         commands.entity(entity).despawn();
+    }
+}
+
+fn pause_game(
+    keyboard_input: Res<ButtonInput<KeyCode>>,
+    mut next_state: ResMut<NextState<PauseState>>,
+) {
+    if keyboard_input.just_pressed(KeyCode::Escape) {
+        next_state.set(PauseState::On);
+    }
+}
+
+fn resume_game(
+    keyboard_input: Res<ButtonInput<KeyCode>>,
+    mut next_state: ResMut<NextState<PauseState>>,
+) {
+    if keyboard_input.just_pressed(KeyCode::Escape) {
+        next_state.set(PauseState::Off);
     }
 }
