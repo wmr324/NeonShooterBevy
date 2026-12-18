@@ -94,6 +94,9 @@ pub struct PauseText;
 pub struct Player;
 // Marker used to find the player in queries such as `Query<..., With<Player>>`.
 
+#[derive(Component)]
+pub struct Invulnerable(pub Timer);
+
 #[derive(Component, Clone, Copy, Debug)]
 pub struct PlayerStats {
     pub max_health: u32,
@@ -124,6 +127,12 @@ pub struct Projectile {
     pub owner: ProjectileOwner,
     pub damage: u32,
     pub pierce: u8,
+}
+
+#[derive(Component)]
+pub struct ProjectileRange {
+    pub traveled: f32,
+    pub max_range: f32,
 }
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]

@@ -1,5 +1,5 @@
 use crate::components::*;
-use crate::config::BOUNDS_Y;
+use crate::config::{BOUNDS_Y, MAX_FIRE_RATE_MULTIPLIER, MAX_SHIELD, MAX_WEAPON_LEVEL};
 use crate::resources::PowerupSpawnTimer;
 use bevy::prelude::*;
 
@@ -19,19 +19,28 @@ impl Plugin for PowerupPlugin {
 pub fn apply_powerup_to_player(player_stats: &mut PlayerStats, kind: PowerupKind) {
     match kind {
         PowerupKind::RapidFire => {
-            player_stats.fire_rate_multiplier = (player_stats.fire_rate_multiplier * 1.15).min(2.5);
-            player_stats.weapon_level += 1;
+            let next = (player_stats.fire_rate_multiplier * 1.15).min(MAX_FIRE_RATE_MULTIPLIER);
+            if next > player_stats.fire_rate_multiplier {
+                player_stats.fire_rate_multiplier = next;
+                player_stats.weapon_level = (player_stats.weapon_level + 1).min(MAX_WEAPON_LEVEL);
+            }
         }
         PowerupKind::SpreadShot => {
-            player_stats.spread_count = (player_stats.spread_count + 1).min(3);
-            player_stats.weapon_level += 1;
+            let next = (player_stats.spread_count + 1).min(3);
+            if next > player_stats.spread_count {
+                player_stats.spread_count = next;
+                player_stats.weapon_level = (player_stats.weapon_level + 1).min(MAX_WEAPON_LEVEL);
+            }
         }
         PowerupKind::PierceShot => {
-            player_stats.pierce_count = (player_stats.pierce_count + 1).min(3);
-            player_stats.weapon_level += 1;
+            let next = (player_stats.pierce_count + 1).min(3);
+            if next > player_stats.pierce_count {
+                player_stats.pierce_count = next;
+                player_stats.weapon_level = (player_stats.weapon_level + 1).min(MAX_WEAPON_LEVEL);
+            }
         }
         PowerupKind::Shield => {
-            player_stats.shield += 1;
+            player_stats.shield = (player_stats.shield + 1).min(MAX_SHIELD);
         }
         PowerupKind::Heal => {
             player_stats.health = (player_stats.health + 1).min(player_stats.max_health);
@@ -140,8 +149,8 @@ mod tests {
             apply_powerup_to_player(&mut stats, PowerupKind::RapidFire);
         }
 
-        assert_eq!(stats.fire_rate_multiplier, 2.5);
-        assert_eq!(stats.weapon_level, 21);
+        assert_eq!(stats.fire_rate_multiplier, super::MAX_FIRE_RATE_MULTIPLIER);
+        assert_eq!(stats.weapon_level, super::MAX_WEAPON_LEVEL);
     }
 
     #[test]
@@ -153,7 +162,7 @@ mod tests {
         }
 
         assert_eq!(stats.spread_count, 3);
-        assert_eq!(stats.weapon_level, 6);
+        assert_eq!(stats.weapon_level, 4);
     }
 
     #[test]
@@ -165,16 +174,20 @@ mod tests {
         }
 
         assert_eq!(stats.pierce_count, 3);
-        assert_eq!(stats.weapon_level, 6);
+        assert_eq!(stats.weapon_level, 4);
     }
 
     #[test]
-    fn shield_powerup_adds_one_shield() {
+    fn shield_powerup_adds_one_shield_and_is_capped() {
         let mut stats = PlayerStats::default();
 
         apply_powerup_to_player(&mut stats, PowerupKind::Shield);
-
         assert_eq!(stats.shield, 1);
+
+        for _ in 0..10 {
+            apply_powerup_to_player(&mut stats, PowerupKind::Shield);
+        }
+        assert_eq!(stats.shield, super::MAX_SHIELD);
     }
 
     #[test]

@@ -45,6 +45,7 @@ fn main() {
         .init_resource::<Score>()
         .init_resource::<HighScore>()
         .init_resource::<Language>()
+        .init_resource::<Difficulty>()
         .add_plugins((
             BackgroundPlugin,
             PlayerPlugin,
@@ -76,6 +77,7 @@ fn spawn_level(
     mut materials: ResMut<Assets<ColorMaterial>>,
     asset_server: Res<AssetServer>,
     language: Res<Language>,
+    difficulty: Res<Difficulty>,
     mut score: ResMut<Score>,
     mut wave_state: ResMut<WaveState>,
     mut enemy_spawn_timer: ResMut<EnemySpawnTimer>,
@@ -84,9 +86,15 @@ fn spawn_level(
     mut pause_state: ResMut<NextState<PauseState>>,
 ) {
     score.0 = 0;
-    wave_state.start_wave(1);
-    *enemy_spawn_timer = EnemySpawnTimer::default();
-    *powerup_spawn_timer = PowerupSpawnTimer::default();
+    wave_state.start_wave_for_difficulty(1, *difficulty);
+    *enemy_spawn_timer = EnemySpawnTimer(Timer::from_seconds(
+        wave_state.spawn_interval,
+        TimerMode::Repeating,
+    ));
+    *powerup_spawn_timer = PowerupSpawnTimer(Timer::from_seconds(
+        difficulty.powerup_interval(),
+        TimerMode::Repeating,
+    ));
     *fire_rate_timer = FireRateTimer::default();
     pause_state.set(PauseState::Off);
 

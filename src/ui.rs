@@ -1,6 +1,6 @@
 use crate::components::*;
 use crate::resources::{
-    high_score_path, save_high_score, HighScore, Language, Score, WaveState,
+    high_score_path, save_high_score, Difficulty, HighScore, Language, Score, WaveState,
 };
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
@@ -11,7 +11,10 @@ pub struct UiPlugin;
 enum MenuAction {
     Start,
     Options,
+    CycleDifficulty,
     ToggleLanguage,
+    Resume,
+    MainMenu,
     Exit,
     Back,
 }
@@ -23,6 +26,9 @@ enum TextKey {
     Options,
     Exit,
     Back,
+    Resume,
+    MainMenu,
+    Difficulty,
     Language,
     Controls,
     Pause,
@@ -32,7 +38,7 @@ enum TextKey {
 }
 
 impl TextKey {
-    fn resolve(self, language: Language) -> &'static str {
+    fn resolve(self, language: Language, difficulty: Difficulty) -> &'static str {
         match (self, language) {
             (TextKey::Subtitle, Language::English) => "SURVIVE THE NEON STORM",
             (TextKey::Subtitle, Language::Polish) => "PRZETRWAJ NEONOWĄ BURZĘ",
@@ -44,6 +50,11 @@ impl TextKey {
             (TextKey::Exit, Language::Polish) => "WYJŚCIE",
             (TextKey::Back, Language::English) => "BACK",
             (TextKey::Back, Language::Polish) => "POWRÓT",
+            (TextKey::Resume, Language::English) => "RESUME",
+            (TextKey::Resume, Language::Polish) => "WZNÓW",
+            (TextKey::MainMenu, Language::English) => "MAIN MENU",
+            (TextKey::MainMenu, Language::Polish) => "MENU GŁÓWNE",
+            (TextKey::Difficulty, lang) => difficulty.label(lang),
             (TextKey::Language, lang) => lang.label(),
             (TextKey::Controls, Language::English) => {
                 "CONTROLS: WASD / ARROWS - move   |   MOUSE - aim   |   SPACE / LMB - shoot   |   ESC - pause"
@@ -87,11 +98,14 @@ pub struct PowerupsText;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(OnEnter(GameState::Menu), setup_menu)
+            .add_systems(Update, menu_input.run_if(in_state(GameState::Menu)))
+            .add_systems(Update, (menu_button_system, update_localized_texts))
             .add_systems(
                 Update,
-                (menu_input, menu_button_system).run_if(in_state(GameState::Menu)),
+                pause_input
+                    .run_if(in_state(GameState::InGame))
+                    .run_if(in_state(PauseState::On)),
             )
-            .add_systems(Update, update_localized_texts)
             .add_systems(OnEnter(GameState::GameOver), setup_game_over)
             .add_systems(
                 Update,
@@ -118,6 +132,7 @@ pub fn setup_menu(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     language: Res<Language>,
+    difficulty: Res<Difficulty>,
 ) {
     commands.spawn((Camera2d, OnGameScreen));
 
@@ -146,7 +161,7 @@ pub fn setup_menu(
             ));
 
             parent.spawn((
-                Text::new(TextKey::Subtitle.resolve(*language)),
+                Text::new(TextKey::Subtitle.resolve(*language, *difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(18.0),
@@ -161,6 +176,7 @@ pub fn setup_menu(
                 &asset_server,
                 TextKey::Start,
                 *language,
+                *difficulty,
                 MenuAction::Start,
             );
             spawn_menu_button(
@@ -168,6 +184,7 @@ pub fn setup_menu(
                 &asset_server,
                 TextKey::Options,
                 *language,
+                *difficulty,
                 MenuAction::Options,
             );
             spawn_menu_button(
@@ -175,6 +192,7 @@ pub fn setup_menu(
                 &asset_server,
                 TextKey::Exit,
                 *language,
+                *difficulty,
                 MenuAction::Exit,
             );
         });
@@ -290,6 +308,7 @@ fn spawn_menu_button(
     asset_server: &AssetServer,
     label_key: TextKey,
     language: Language,
+    difficulty: Difficulty,
     action: MenuAction,
 ) {
     parent
@@ -297,7 +316,7 @@ fn spawn_menu_button(
             Button,
             action,
             Node {
-                width: Val::Px(320.0),
+                width: Val::Px(340.0),
                 height: Val::Px(58.0),
                 margin: UiRect::all(Val::Px(8.0)),
                 justify_content: JustifyContent::Center,
@@ -308,7 +327,7 @@ fn spawn_menu_button(
         ))
         .with_children(|button| {
             button.spawn((
-                Text::new(label_key.resolve(language)),
+                Text::new(label_key.resolve(language, difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(24.0),
@@ -322,14 +341,15 @@ fn spawn_menu_button(
 
 fn update_localized_texts(
     language: Res<Language>,
+    difficulty: Res<Difficulty>,
     mut query: Query<(&mut Text, &LocalizedText)>,
 ) {
-    if !language.is_changed() {
+    if !language.is_changed() && !difficulty.is_changed() {
         return;
     }
 
     for (mut text, localized) in &mut query {
-        text.0 = localized.0.resolve(*language).to_string();
+        text.0 = localized.0.resolve(*language, *difficulty).to_string();
     }
 }
 
@@ -350,8 +370,10 @@ fn menu_button_system(
         (Changed<Interaction>, With<Button>),
     >,
     mut next_state: ResMut<NextState<GameState>>,
+    mut next_pause_state: ResMut<NextState<PauseState>>,
     mut options_query: Query<&mut Visibility, With<OptionsPanel>>,
     mut language: ResMut<Language>,
+    mut difficulty: ResMut<Difficulty>,
     asset_server: Res<AssetServer>,
 ) {
     for (interaction, mut background, action) in &mut interaction_query {
@@ -362,11 +384,21 @@ fn menu_button_system(
                     if let Some(mut visibility) = options_query.iter_mut().next() {
                         *visibility = Visibility::Visible;
                     } else {
-                        spawn_options_panel(&mut commands, &asset_server, *language);
+                        spawn_options_panel(&mut commands, &asset_server, *language, *difficulty);
                     }
+                }
+                MenuAction::CycleDifficulty => {
+                    difficulty.cycle();
                 }
                 MenuAction::ToggleLanguage => {
                     language.toggle();
+                }
+                MenuAction::Resume => {
+                    next_pause_state.set(PauseState::Off);
+                }
+                MenuAction::MainMenu => {
+                    next_pause_state.set(PauseState::Off);
+                    next_state.set(GameState::Menu);
                 }
                 MenuAction::Exit => {
                     exit.write(AppExit::Success);
@@ -383,10 +415,22 @@ fn menu_button_system(
     }
 }
 
+pub fn pause_input(
+    keyboard_input: Res<ButtonInput<KeyCode>>,
+    mut next_state: ResMut<NextState<GameState>>,
+    mut next_pause_state: ResMut<NextState<PauseState>>,
+) {
+    if keyboard_input.just_pressed(KeyCode::KeyM) {
+        next_pause_state.set(PauseState::Off);
+        next_state.set(GameState::Menu);
+    }
+}
+
 fn spawn_options_panel(
     commands: &mut Commands,
     asset_server: &AssetServer,
     language: Language,
+    difficulty: Difficulty,
 ) {
     commands
         .spawn((
@@ -408,7 +452,7 @@ fn spawn_options_panel(
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new(TextKey::Options.resolve(language)),
+                Text::new(TextKey::Options.resolve(language, difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(48.0),
@@ -418,7 +462,7 @@ fn spawn_options_panel(
                 LocalizedText(TextKey::Options),
             ));
             panel.spawn((
-                Text::new(TextKey::Controls.resolve(language)),
+                Text::new(TextKey::Controls.resolve(language, difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(18.0),
@@ -430,11 +474,27 @@ fn spawn_options_panel(
             spawn_menu_button(
                 panel,
                 asset_server,
+                TextKey::Difficulty,
+                language,
+                difficulty,
+                MenuAction::CycleDifficulty,
+            );
+            spawn_menu_button(
+                panel,
+                asset_server,
                 TextKey::Language,
                 language,
+                difficulty,
                 MenuAction::ToggleLanguage,
             );
-            spawn_menu_button(panel, asset_server, TextKey::Back, language, MenuAction::Back);
+            spawn_menu_button(
+                panel,
+                asset_server,
+                TextKey::Back,
+                language,
+                difficulty,
+                MenuAction::Back,
+            );
         });
 }
 
@@ -444,6 +504,10 @@ pub fn game_over_input(
 ) {
     if keyboard_input.just_pressed(KeyCode::Space) {
         next_state.set(GameState::InGame);
+    } else if keyboard_input.just_pressed(KeyCode::KeyM)
+        || keyboard_input.just_pressed(KeyCode::Escape)
+    {
+        next_state.set(GameState::Menu);
     }
 }
 
@@ -451,6 +515,7 @@ pub fn setup_game_over(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     language: Res<Language>,
+    difficulty: Res<Difficulty>,
     score: Res<Score>,
     mut high_score: ResMut<HighScore>,
 ) {
@@ -488,7 +553,7 @@ pub fn setup_game_over(
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::new(TextKey::GameOver.resolve(*language)),
+                Text::new(TextKey::GameOver.resolve(*language, *difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(60.0),
@@ -521,7 +586,7 @@ pub fn setup_game_over(
 
             if is_new_high_score {
                 parent.spawn((
-                    Text::new(TextKey::NewHighScore.resolve(*language)),
+                    Text::new(TextKey::NewHighScore.resolve(*language, *difficulty)),
                     TextFont {
                         font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                         font_size: FontSize::Px(26.0),
@@ -533,7 +598,7 @@ pub fn setup_game_over(
             }
 
             parent.spawn((
-                Text::new(TextKey::RestartHint.resolve(*language)),
+                Text::new(TextKey::RestartHint.resolve(*language, *difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(25.0),
@@ -542,6 +607,15 @@ pub fn setup_game_over(
                 TextColor(Color::srgb(0.7, 0.7, 0.7)),
                 LocalizedText(TextKey::RestartHint),
             ));
+
+            spawn_menu_button(
+                parent,
+                &asset_server,
+                TextKey::MainMenu,
+                *language,
+                *difficulty,
+                MenuAction::MainMenu,
+            );
         });
 }
 
@@ -658,6 +732,7 @@ pub fn setup_pause_screen(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     language: Res<Language>,
+    difficulty: Res<Difficulty>,
 ) {
     commands
         .spawn((
@@ -667,14 +742,16 @@ pub fn setup_pause_screen(
                 flex_direction: FlexDirection::Column,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
+                row_gap: Val::Px(10.0),
                 ..default()
             },
+            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.55)),
             OnGameScreen,
             PauseScreen,
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::new(TextKey::Pause.resolve(*language)),
+                Text::new(TextKey::Pause.resolve(*language, *difficulty)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(60.0),
@@ -684,6 +761,23 @@ pub fn setup_pause_screen(
                 PauseText,
                 LocalizedText(TextKey::Pause),
             ));
+
+            spawn_menu_button(
+                parent,
+                &asset_server,
+                TextKey::Resume,
+                *language,
+                *difficulty,
+                MenuAction::Resume,
+            );
+            spawn_menu_button(
+                parent,
+                &asset_server,
+                TextKey::MainMenu,
+                *language,
+                *difficulty,
+                MenuAction::MainMenu,
+            );
         });
 }
 

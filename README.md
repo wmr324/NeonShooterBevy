@@ -21,7 +21,7 @@ The player moves through an arena, shoots enemies, collects power-ups, and survi
 - Heal and shield power-ups
 - Score and persistent high score
 - Pause screen
-- Menu, Options (with English / Polish language toggle), and Game Over screens
+- Menu, Options (with Easy / Normal / Hard difficulty and English / Polish language toggle), and Game Over screens
 - Particle effects and neon visual style
 - Explosion and laser sound effects
 - Bloom post-processing
@@ -34,6 +34,7 @@ The player moves through an arena, shoots enemies, collects power-ups, and survi
 | Aim | Mouse |
 | Shoot | Left mouse button or `Space` |
 | Pause / resume | `Escape` |
+| Return to main menu (from Pause / Game Over) | `M` |
 | Start game | `Space` |
 | Restart after Game Over | `Space` |
 

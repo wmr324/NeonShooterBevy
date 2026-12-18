@@ -1,5 +1,5 @@
 use crate::components::*;
-use crate::config::DEFAULT_FIRE_RATE;
+use crate::config::{DEFAULT_FIRE_RATE, MAX_PROJECTILE_DAMAGE, PLAYER_PROJECTILE_RANGE};
 use crate::resources::{FireRateTimer, GameAudioHandles};
 use bevy::prelude::*;
 
@@ -37,7 +37,7 @@ pub fn shoot_laser(
             let forward = player_transform.rotation * Vec3::Y;
             let spread_levels = player_stats.spread_count.saturating_add(1) as usize;
             let spread_step = 0.16;
-            let damage = 1 + (player_stats.weapon_level / 2) as u32;
+            let damage = (1 + (player_stats.weapon_level / 2) as u32).min(MAX_PROJECTILE_DAMAGE);
             let pierce = player_stats.pierce_count.min(3) as u8;
 
             for i in 0..spread_levels {
@@ -55,6 +55,7 @@ pub fn shoot_laser(
                     player_transform.translation + forward * 20.0,
                     direction,
                     800.0,
+                    PLAYER_PROJECTILE_RANGE,
                     Color::LinearRgba(LinearRgba::new(10.0, 10.0, 2.0, 1.0)),
                     ProjectileOwner::Player,
                     damage,
@@ -82,6 +83,7 @@ pub fn spawn_projectile(
     position: Vec3,
     direction: Vec3,
     speed: f32,
+    max_range: f32,
     color: Color,
     owner: ProjectileOwner,
     damage: u32,
@@ -92,6 +94,10 @@ pub fn spawn_projectile(
             owner,
             damage,
             pierce,
+        },
+        ProjectileRange {
+            traveled: 0.0,
+            max_range,
         },
         Laser,
         OnGameScreen,
@@ -107,11 +113,41 @@ pub fn spawn_projectile(
 }
 
 pub fn laser_movement(
+    mut commands: Commands,
     time: Res<Time>,
-    mut query: Query<(&Speed, &Velocity, &mut Transform), (With<Laser>, Without<Dead>)>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+    mut query: Query<
+        (
+            Entity,
+            &Speed,
+            &Velocity,
+            &mut Transform,
+            &mut ProjectileRange,
+            Option<&MeshMaterial2d<ColorMaterial>>,
+        ),
+        (With<Laser>, Without<Dead>),
+    >,
 ) {
-    for (speed, velocity, mut transform) in &mut query {
-        transform.translation += velocity.0 * speed.0 * time.delta_secs();
+    let dt = time.delta_secs();
+    for (entity, speed, velocity, mut transform, mut range, material_handle) in &mut query {
+        let step = velocity.0 * speed.0 * dt;
+        transform.translation += step;
+        range.traveled += step.length();
+
+        if range.traveled >= range.max_range {
+            mark_dead(&mut commands, entity);
+            continue;
+        }
+
+        // Smoothly fade out the projectile in the final 20% of its range.
+        let remaining_ratio = (1.0 - range.traveled / range.max_range).clamp(0.0, 1.0);
+        if remaining_ratio < 0.2 {
+            if let Some(handle) = material_handle {
+                if let Some(mut material) = materials.get_mut(handle.0.id()) {
+                    material.color.set_alpha(remaining_ratio / 0.2);
+                }
+            }
+        }
     }
 }
 
@@ -125,5 +161,48 @@ pub fn laser_lifetime(
         if lifetime.0.is_finished() {
             commands.entity(entity).insert(Dead);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::laser_movement;
+    use crate::components::{Dead, Laser, ProjectileRange, Speed, Velocity};
+    use bevy::prelude::*;
+    use std::time::Duration;
+
+    #[test]
+    fn projectile_is_marked_dead_after_exceeding_max_range() {
+        let mut app = App::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(Duration::from_secs_f32(0.5));
+        app.insert_resource(time);
+        app.insert_resource(Assets::<ColorMaterial>::default());
+        app.add_systems(Update, laser_movement);
+
+        let projectile = app
+            .world_mut()
+            .spawn((
+                Laser,
+                Speed(400.0),
+                Velocity(Vec3::X),
+                Transform::default(),
+                ProjectileRange {
+                    traveled: 0.0,
+                    max_range: 300.0,
+                },
+            ))
+            .id();
+
+        // First step: 400 * 0.5 = 200.0 < 300.0 -> still alive.
+        app.update();
+        assert!(app.world().get::<Dead>(projectile).is_none());
+
+        // Second step: 200 + 200 = 400.0 >= 300.0 -> marked dead.
+        app.world_mut()
+            .resource_mut::<Time<()>>()
+            .advance_by(Duration::from_secs_f32(0.5));
+        app.update();
+        assert!(app.world().get::<Dead>(projectile).is_some());
     }
 }

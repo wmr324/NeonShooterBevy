@@ -25,6 +25,83 @@ impl Language {
     }
 }
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    Hard,
+}
+
+impl Difficulty {
+    pub fn cycle(&mut self) {
+        *self = match self {
+            Difficulty::Easy => Difficulty::Normal,
+            Difficulty::Normal => Difficulty::Hard,
+            Difficulty::Hard => Difficulty::Easy,
+        };
+    }
+
+    pub fn label(self, language: Language) -> &'static str {
+        match (self, language) {
+            (Difficulty::Easy, Language::English) => "DIFFICULTY: EASY",
+            (Difficulty::Normal, Language::English) => "DIFFICULTY: NORMAL",
+            (Difficulty::Hard, Language::English) => "DIFFICULTY: HARD",
+            (Difficulty::Easy, Language::Polish) => "TRUDNOŚĆ: ŁATWY",
+            (Difficulty::Normal, Language::Polish) => "TRUDNOŚĆ: NORMALNY",
+            (Difficulty::Hard, Language::Polish) => "TRUDNOŚĆ: TRUDNY",
+        }
+    }
+
+    pub fn enemy_speed_multiplier(self) -> f32 {
+        match self {
+            Difficulty::Easy => 0.85,
+            Difficulty::Normal => 1.0,
+            Difficulty::Hard => 1.15,
+        }
+    }
+
+    pub fn enemy_hp_multiplier(self) -> f32 {
+        match self {
+            Difficulty::Easy => 0.85,
+            Difficulty::Normal => 1.0,
+            Difficulty::Hard => 1.25,
+        }
+    }
+
+    pub fn spawn_interval_multiplier(self) -> f32 {
+        match self {
+            Difficulty::Easy => 1.25,
+            Difficulty::Normal => 1.0,
+            Difficulty::Hard => 0.8,
+        }
+    }
+
+    pub fn wave_size_bonus(self) -> usize {
+        match self {
+            Difficulty::Easy => 0,
+            Difficulty::Normal => 0,
+            Difficulty::Hard => 2,
+        }
+    }
+
+    pub fn powerup_interval(self) -> f32 {
+        match self {
+            Difficulty::Easy => 9.0,
+            Difficulty::Normal => crate::config::DEFAULT_POWERUP_INTERVAL,
+            Difficulty::Hard => 14.0,
+        }
+    }
+
+    pub fn shooter_fire_interval_multiplier(self) -> f32 {
+        match self {
+            Difficulty::Easy => 1.2,
+            Difficulty::Normal => 1.0,
+            Difficulty::Hard => 0.8,
+        }
+    }
+}
+
 #[derive(Resource)]
 pub struct GameAudioHandles {
     pub laser_shot: Handle<AudioSource>,
@@ -142,16 +219,30 @@ impl Default for WaveState {
 }
 
 impl WaveState {
-    /// Sets the wave size and spawn pace, increasing pressure as waves advance.
+    /// Sets the wave size and spawn pace for the default (Normal) difficulty.
     pub fn start_wave(&mut self, wave_number: u32) {
+        self.start_wave_for_difficulty(wave_number, Difficulty::Normal);
+    }
+
+    /// Sets the wave size and spawn pace, scaling pressure by wave number and difficulty.
+    pub fn start_wave_for_difficulty(&mut self, wave_number: u32, difficulty: Difficulty) {
         self.current_wave = wave_number;
-        // Add two enemies per wave and shorten the delay, down to a 0.6-second floor.
-        self.wave_size = 5 + (wave_number as usize - 1) * 2;
+        self.wave_size = 6 + (wave_number as usize - 1) * 3 + difficulty.wave_size_bonus();
         self.enemies_spawned = 0;
         self.enemies_remaining = self.wave_size;
-        self.spawn_interval = (crate::config::DEFAULT_WAVE_SPAWN_INTERVAL
-            - (wave_number as f32 - 1.0) * 0.1)
-            .max(0.6);
+        let base_interval = (crate::config::DEFAULT_WAVE_SPAWN_INTERVAL
+            - (wave_number as f32 - 1.0) * 0.14)
+            .max(0.35);
+        self.spawn_interval = (base_interval * difficulty.spawn_interval_multiplier()).max(0.28);
+    }
+
+    /// Number of enemies spawned per timer tick, increasing in later waves.
+    pub fn spawn_batch_size(&self) -> usize {
+        match self.current_wave {
+            0..=2 => 1,
+            3..=5 => 2,
+            _ => 3,
+        }
     }
 
     pub fn can_spawn_more(&self) -> bool {
@@ -171,7 +262,22 @@ impl WaveState {
 
 #[cfg(test)]
 mod tests {
-    use super::{HighScore, Language, load_high_score, save_high_score, WaveState};
+    use super::{Difficulty, HighScore, Language, load_high_score, save_high_score, WaveState};
+
+    #[test]
+    fn difficulty_cycles_through_all_levels() {
+        let mut difficulty = Difficulty::default();
+        assert_eq!(difficulty, Difficulty::Normal);
+
+        difficulty.cycle();
+        assert_eq!(difficulty, Difficulty::Hard);
+
+        difficulty.cycle();
+        assert_eq!(difficulty, Difficulty::Easy);
+
+        difficulty.cycle();
+        assert_eq!(difficulty, Difficulty::Normal);
+    }
 
     #[test]
     fn language_toggles_between_english_and_polish() {
@@ -224,10 +330,11 @@ mod tests {
         state.start_wave(3);
 
         assert_eq!(state.current_wave, 3);
-        assert_eq!(state.wave_size, 9);
+        assert_eq!(state.wave_size, 12);
         assert_eq!(state.enemies_spawned, 0);
-        assert_eq!(state.enemies_remaining, 9);
-        assert!((state.spawn_interval - 2.8).abs() < 0.001);
+        assert_eq!(state.enemies_remaining, 12);
+        assert!((state.spawn_interval - 1.52).abs() < 0.001);
+        assert_eq!(state.spawn_batch_size(), 2);
     }
 
     #[test]
@@ -263,6 +370,18 @@ mod tests {
 
         state.start_wave(100);
 
-        assert!((state.spawn_interval - 0.6).abs() < 0.001);
+        assert!((state.spawn_interval - 0.35).abs() < 0.001);
+    }
+
+    #[test]
+    fn hard_difficulty_increases_wave_pressure() {
+        let mut easy = WaveState::default();
+        let mut hard = WaveState::default();
+
+        easy.start_wave_for_difficulty(4, Difficulty::Easy);
+        hard.start_wave_for_difficulty(4, Difficulty::Hard);
+
+        assert!(hard.wave_size > easy.wave_size);
+        assert!(hard.spawn_interval < easy.spawn_interval);
     }
 }

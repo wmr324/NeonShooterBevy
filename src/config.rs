@@ -47,6 +47,19 @@ pub const MEDIUM_COLOR: Color = Color::LinearRgba(LinearRgba::new(5.0, 0.0, 10.0
 pub const GIGA_COLOR: Color = Color::LinearRgba(LinearRgba::new(10.0, 2.0, 0.0, 1.0));
 
 // Wave, power-up, and weapon timing defaults
-pub const DEFAULT_WAVE_SPAWN_INTERVAL: f32 = 3.0;
-pub const DEFAULT_POWERUP_INTERVAL: f32 = 7.0;
+pub const DEFAULT_WAVE_SPAWN_INTERVAL: f32 = 1.8;
+pub const DEFAULT_POWERUP_INTERVAL: f32 = 11.5;
 pub const DEFAULT_FIRE_RATE: f32 = 0.15;
+
+// Player upgrade caps
+pub const MAX_SHIELD: u32 = 3;
+pub const MAX_WEAPON_LEVEL: u8 = 6;
+pub const MAX_FIRE_RATE_MULTIPLIER: f32 = 2.2;
+pub const MAX_PROJECTILE_DAMAGE: u32 = 3;
+
+// Projectile ranges (in world units / pixels)
+pub const PLAYER_PROJECTILE_RANGE: f32 = 460.0;
+pub const ENEMY_PROJECTILE_RANGE: f32 = 620.0;
+
+// Player hit invulnerability duration
+pub const PLAYER_INVULNERABILITY_SECS: f32 = 0.6;
