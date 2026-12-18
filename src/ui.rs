@@ -1,5 +1,7 @@
 use crate::components::*;
-use crate::resources::{Score, WaveState};
+use crate::resources::{
+    high_score_path, save_high_score, HighScore, Score, WaveState,
+};
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 
@@ -320,7 +322,19 @@ pub fn game_over_input(
     }
 }
 
-pub fn setup_game_over(mut commands: Commands, asset_server: Res<AssetServer>, score: Res<Score>) {
+pub fn setup_game_over(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    score: Res<Score>,
+    mut high_score: ResMut<HighScore>,
+) {
+    let is_new_high_score = high_score.check_and_update(score.0);
+    if is_new_high_score {
+        if let Err(error) = save_high_score(&high_score_path(), high_score.0) {
+            eprintln!("Could not save high score: {error}");
+        }
+    }
+
     commands.spawn((Camera2d, OnGameScreen));
 
     commands
@@ -356,6 +370,28 @@ pub fn setup_game_over(mut commands: Commands, asset_server: Res<AssetServer>, s
                 },
                 TextColor(Color::WHITE),
             ));
+
+            parent.spawn((
+                Text::new(format!("Rekord: {}", high_score.0)),
+                TextFont {
+                    font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
+                    font_size: FontSize::Px(30.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(1.0, 0.85, 0.25)),
+            ));
+
+            if is_new_high_score {
+                parent.spawn((
+                    Text::new("NOWY REKORD!"),
+                    TextFont {
+                        font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
+                        font_size: FontSize::Px(26.0),
+                        ..default()
+                    },
+                    TextColor(Color::srgb(0.2, 1.0, 0.4)),
+                ));
+            }
 
             parent.spawn((
                 Text::new("Naciśnij SPACJĘ, aby zagrać ponownie"),

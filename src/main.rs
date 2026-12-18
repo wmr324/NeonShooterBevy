@@ -43,6 +43,7 @@ fn main() {
         .init_state::<GameState>()
         .init_state::<PauseState>()
         .init_resource::<Score>()
+        .init_resource::<HighScore>()
         .add_plugins((
             BackgroundPlugin,
             PlayerPlugin,
@@ -56,7 +57,9 @@ fn main() {
         ))
         .add_systems(Update, (despawn_dead).run_if(in_state(GameState::InGame)))
         // Keep game-state transitions and level setup in the main app.
-        .add_systems(Update, (pause_game).run_if(in_state(PauseState::Off)))
+        .add_systems(Update, (pause_game)
+        .run_if(in_state(PauseState::Off))
+        .run_if(in_state(GameState::InGame)))
         .add_systems(Update, (resume_game).run_if(in_state(PauseState::On)))
         .add_systems(OnEnter(GameState::InGame), spawn_level)
         // Remove game-screen entities whenever the game state changes.

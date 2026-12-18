@@ -152,6 +152,9 @@ impl Default for PlayerStats {
 }
 
 #[derive(Component)]
+pub struct PreviousPosition(Transform);
+
+#[derive(Component)]
 pub struct Projectile {
     pub owner: ProjectileOwner,
     pub damage: u32,

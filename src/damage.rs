@@ -94,3 +94,78 @@ pub fn handle_player_death(
 
     next_state.set(GameState::GameOver);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{apply_enemy_damage, apply_player_damage};
+    use crate::components::{
+        Dead, Enemy, EnemyType, Laser, Player, PlayerStats, Projectile, ProjectileOwner,
+    };
+    use bevy::prelude::*;
+
+    #[test]
+    fn enemy_projectile_damages_health_after_absorbing_shield() {
+        let mut app = App::new();
+        app.add_systems(Update, apply_enemy_damage);
+
+        let player = app
+            .world_mut()
+            .spawn((
+                Player,
+                Transform::default(),
+                PlayerStats {
+                    shield: 2,
+                    ..PlayerStats::default()
+                },
+            ))
+            .id();
+        let projectile = app
+            .world_mut()
+            .spawn((
+                Laser,
+                Projectile {
+                    owner: ProjectileOwner::Enemy,
+                    damage: 3,
+                    pierce: 0,
+                },
+                Transform::default(),
+            ))
+            .id();
+
+        app.update();
+
+        let stats = app.world().get::<PlayerStats>(player).unwrap();
+        assert_eq!(stats.shield, 0);
+        assert_eq!(stats.health, 4);
+        assert!(app.world().get::<Dead>(projectile).is_some());
+    }
+
+    #[test]
+    fn enemy_contact_consumes_shield_without_reducing_health() {
+        let mut app = App::new();
+        app.add_systems(Update, apply_player_damage);
+
+        let player = app
+            .world_mut()
+            .spawn((
+                Player,
+                Transform::default(),
+                PlayerStats {
+                    shield: 1,
+                    ..PlayerStats::default()
+                },
+            ))
+            .id();
+        let enemy = app
+            .world_mut()
+            .spawn((Enemy, EnemyType::Scout, Transform::default()))
+            .id();
+
+        app.update();
+
+        let stats = app.world().get::<PlayerStats>(player).unwrap();
+        assert_eq!(stats.shield, 0);
+        assert_eq!(stats.health, stats.max_health);
+        assert!(app.world().get::<Dead>(enemy).is_some());
+    }
+}

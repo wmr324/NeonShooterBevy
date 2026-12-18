@@ -147,3 +147,67 @@ pub fn pickup_powerup(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::apply_powerup_to_player;
+    use crate::components::{PlayerStats, PowerupKind};
+
+    #[test]
+    fn rapid_fire_is_capped() {
+        let mut stats = PlayerStats::default();
+
+        for _ in 0..20 {
+            apply_powerup_to_player(&mut stats, PowerupKind::RapidFire);
+        }
+
+        assert_eq!(stats.fire_rate_multiplier, 2.5);
+        assert_eq!(stats.weapon_level, 21);
+    }
+
+    #[test]
+    fn spread_shot_is_capped() {
+        let mut stats = PlayerStats::default();
+
+        for _ in 0..5 {
+            apply_powerup_to_player(&mut stats, PowerupKind::SpreadShot);
+        }
+
+        assert_eq!(stats.spread_count, 3);
+        assert_eq!(stats.weapon_level, 6);
+    }
+
+    #[test]
+    fn pierce_shot_is_capped() {
+        let mut stats = PlayerStats::default();
+
+        for _ in 0..5 {
+            apply_powerup_to_player(&mut stats, PowerupKind::PierceShot);
+        }
+
+        assert_eq!(stats.pierce_count, 3);
+        assert_eq!(stats.weapon_level, 6);
+    }
+
+    #[test]
+    fn shield_powerup_adds_one_shield() {
+        let mut stats = PlayerStats::default();
+
+        apply_powerup_to_player(&mut stats, PowerupKind::Shield);
+
+        assert_eq!(stats.shield, 1);
+    }
+
+    #[test]
+    fn healing_does_not_exceed_max_health() {
+        let mut stats = PlayerStats {
+            health: 4,
+            ..PlayerStats::default()
+        };
+
+        apply_powerup_to_player(&mut stats, PowerupKind::Heal);
+        apply_powerup_to_player(&mut stats, PowerupKind::Heal);
+
+        assert_eq!(stats.health, stats.max_health);
+    }
+}

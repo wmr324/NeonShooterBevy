@@ -12,7 +12,6 @@ impl Plugin for CollisionPlugin {
         app.add_systems(
             Update,
             (
-                check_collision,
                 laser_hit_enemy,
                 enemy_projectile_hit_player,
             )
@@ -22,28 +21,27 @@ impl Plugin for CollisionPlugin {
     }
 }
 
-pub fn check_collision(
-    query_player: Query<&Transform, With<Player>>,
-    query_enemy: Query<(&Transform, &EnemyType), (With<Enemy>, Without<Player>, Without<Dead>)>,
-    mut next_state: ResMut<NextState<GameState>>,
-) {
-    if let Ok(player_transform) = query_player.single() {
-        for (enemy_transform, enemy_type) in &query_enemy {
-            let enemy_radius = enemy_radius(enemy_type);
-            let hit_distance = PLAYER_RADIUS + enemy_radius;
+// pub fn check_collision(
+//     query_player: Query<&Transform, With<Player>>,
+//     query_enemy: Query<(&Transform, &EnemyType), (With<Enemy>, Without<Player>, Without<Dead>)>,
+//     mut next_state: ResMut<NextState<GameState>>,
+// ) {
+//     if let Ok(player_transform) = query_player.single() {
+//         for (enemy_transform, enemy_type) in &query_enemy {
+//             let enemy_radius = enemy_radius(enemy_type);
+//             let hit_distance = PLAYER_RADIUS + enemy_radius;
 
-            if player_transform
-                .translation
-                .distance(enemy_transform.translation)
-                < hit_distance
-            {
-                info!("KOLIZJA! Gra skończona!");
-                next_state.set(GameState::GameOver);
-                return;
-            }
-        }
-    }
-}
+//             if player_transform
+//                 .translation
+//                 .distance(enemy_transform.translation)
+//                 < hit_distance
+//             {
+//                 next_state.set(GameState::GameOver);
+//                 return;
+//             }
+//         }
+//     }
+// }
 
 pub fn laser_hit_enemy(
     mut commands: Commands,
@@ -150,7 +148,6 @@ pub fn enemy_projectile_hit_player(
                 < PLAYER_RADIUS
         {
             mark_dead(&mut commands, projectile_entity);
-            next_state.set(GameState::GameOver);
             return;
         }
     }
@@ -171,5 +168,32 @@ fn enemy_points(enemy_type: &EnemyType) -> u32 {
         EnemyType::Shooter => 2,
         EnemyType::Medium => 2,
         EnemyType::GigaTank => 5,
+    }
+}
+
+pub fn swept_collision_detection(t1: &Transform, t2: &Transform, p1: &Transform, p2: &Transform) {
+    let current_distance = Vec3::abs(t2.translation - t1.translation);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{enemy_points, enemy_radius};
+    use crate::components::EnemyType;
+    use crate::config::{GIGA_RADIUS, MEDIUM_RADIUS, SCOUT_RADIUS, SHOOTER_RADIUS};
+
+    #[test]
+    fn enemy_types_use_their_configured_collision_radii() {
+        assert_eq!(enemy_radius(&EnemyType::Scout), SCOUT_RADIUS);
+        assert_eq!(enemy_radius(&EnemyType::Shooter), SHOOTER_RADIUS);
+        assert_eq!(enemy_radius(&EnemyType::Medium), MEDIUM_RADIUS);
+        assert_eq!(enemy_radius(&EnemyType::GigaTank), GIGA_RADIUS);
+    }
+
+    #[test]
+    fn enemy_types_award_the_configured_score() {
+        assert_eq!(enemy_points(&EnemyType::Scout), 1);
+        assert_eq!(enemy_points(&EnemyType::Shooter), 2);
+        assert_eq!(enemy_points(&EnemyType::Medium), 2);
+        assert_eq!(enemy_points(&EnemyType::GigaTank), 5);
     }
 }
