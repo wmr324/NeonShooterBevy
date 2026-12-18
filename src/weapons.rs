@@ -1,4 +1,5 @@
 use crate::components::*;
+use crate::config::BOUNDS_Y;
 use crate::resources::PowerupSpawnTimer;
 use bevy::prelude::*;
 
@@ -12,26 +13,6 @@ impl Plugin for PowerupPlugin {
                 .run_if(in_state(GameState::InGame))
                 .run_if(in_state(PauseState::Off)),
         );
-    }
-}
-
-#[allow(dead_code)]
-#[derive(Component)]
-pub struct WeaponState {
-    pub level: u8,
-    pub fire_rate_multiplier: f32,
-    pub spread_count: u8,
-    pub pierce_count: u8,
-}
-
-impl Default for WeaponState {
-    fn default() -> Self {
-        Self {
-            level: 1,
-            fire_rate_multiplier: 1.0,
-            spread_count: 0,
-            pierce_count: 0,
-        }
     }
 }
 
@@ -59,11 +40,16 @@ pub fn apply_powerup_to_player(player_stats: &mut PlayerStats, kind: PowerupKind
 }
 
 pub fn update_powerups(
+    mut commands: Commands,
     time: Res<Time>,
-    mut query: Query<(&mut Transform, &Powerup), (With<Powerup>, Without<Dead>)>,
+    mut query: Query<(Entity, &mut Transform, &Powerup), (With<Powerup>, Without<Dead>)>,
 ) {
-    for (mut transform, powerup) in &mut query {
+    for (entity, mut transform, powerup) in &mut query {
         transform.translation.y += 30.0 * time.delta_secs();
+        if transform.translation.y > BOUNDS_Y + 40.0 {
+            mark_dead(&mut commands, entity);
+            continue;
+        }
         transform.rotation = Quat::from_rotation_z(
             time.elapsed_secs() * 2.0
                 + match powerup.kind {
@@ -83,7 +69,7 @@ pub fn spawn_random_powerup(
     mut materials: ResMut<Assets<ColorMaterial>>,
     time: Res<Time>,
     mut timer: ResMut<PowerupSpawnTimer>,
-    query_powerups: Query<&Powerup>,
+    query_powerups: Query<&Powerup, Without<Dead>>,
 ) {
     timer.0.tick(time.delta());
     if !timer.0.just_finished() || query_powerups.iter().count() >= 3 {
@@ -121,10 +107,10 @@ pub fn spawn_random_powerup(
 
 pub fn pickup_powerup(
     mut commands: Commands,
-    mut query_player: Query<(Entity, &Transform, &mut PlayerStats), With<Player>>,
+    mut query_player: Query<(&Transform, &mut PlayerStats), With<Player>>,
     query_powerups: Query<(Entity, &Transform, &Powerup), (With<Powerup>, Without<Dead>)>,
 ) {
-    let Ok((player_entity, player_transform, mut stats)) = query_player.single_mut() else {
+    let Ok((player_transform, mut stats)) = query_player.single_mut() else {
         return;
     };
 
@@ -136,14 +122,6 @@ pub fn pickup_powerup(
         {
             apply_powerup_to_player(&mut stats, powerup.kind);
             mark_dead(&mut commands, powerup_entity);
-
-            let weapon_state = WeaponState {
-                level: stats.weapon_level,
-                fire_rate_multiplier: stats.fire_rate_multiplier,
-                spread_count: stats.spread_count,
-                pierce_count: stats.pierce_count,
-            };
-            commands.entity(player_entity).insert(weapon_state);
         }
     }
 }
@@ -152,6 +130,7 @@ pub fn pickup_powerup(
 mod tests {
     use super::apply_powerup_to_player;
     use crate::components::{PlayerStats, PowerupKind};
+    use bevy::prelude::*;
 
     #[test]
     fn rapid_fire_is_capped() {
@@ -209,5 +188,26 @@ mod tests {
         apply_powerup_to_player(&mut stats, PowerupKind::Heal);
 
         assert_eq!(stats.health, stats.max_health);
+    }
+
+    #[test]
+    fn offscreen_powerup_is_marked_dead() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default());
+        app.add_systems(Update, super::update_powerups);
+
+        let powerup = app
+            .world_mut()
+            .spawn((
+                super::Powerup {
+                    kind: PowerupKind::Heal,
+                },
+                Transform::from_xyz(0.0, super::BOUNDS_Y + 41.0, 0.0),
+            ))
+            .id();
+
+        app.update();
+
+        assert!(app.world().get::<super::Dead>(powerup).is_some());
     }
 }

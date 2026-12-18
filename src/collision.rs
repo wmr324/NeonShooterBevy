@@ -1,8 +1,7 @@
 use crate::components::*;
 use crate::config::{GIGA_RADIUS, MEDIUM_RADIUS, SCOUT_RADIUS, SHOOTER_RADIUS};
 use crate::particles::spawn_burst;
-use crate::player::PLAYER_RADIUS;
-use crate::resources::Score;
+use crate::resources::{GameAudioHandles, Score};
 use bevy::prelude::*;
 
 pub struct CollisionPlugin;
@@ -11,37 +10,12 @@ impl Plugin for CollisionPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (
-                laser_hit_enemy,
-                enemy_projectile_hit_player,
-            )
+            laser_hit_enemy
                 .run_if(in_state(GameState::InGame))
                 .run_if(in_state(PauseState::Off)),
         );
     }
 }
-
-// pub fn check_collision(
-//     query_player: Query<&Transform, With<Player>>,
-//     query_enemy: Query<(&Transform, &EnemyType), (With<Enemy>, Without<Player>, Without<Dead>)>,
-//     mut next_state: ResMut<NextState<GameState>>,
-// ) {
-//     if let Ok(player_transform) = query_player.single() {
-//         for (enemy_transform, enemy_type) in &query_enemy {
-//             let enemy_radius = enemy_radius(enemy_type);
-//             let hit_distance = PLAYER_RADIUS + enemy_radius;
-
-//             if player_transform
-//                 .translation
-//                 .distance(enemy_transform.translation)
-//                 < hit_distance
-//             {
-//                 next_state.set(GameState::GameOver);
-//                 return;
-//             }
-//         }
-//     }
-// }
 
 pub fn laser_hit_enemy(
     mut commands: Commands,
@@ -59,7 +33,7 @@ pub fn laser_hit_enemy(
         (With<Enemy>, Without<Dead>),
     >,
     mut score: ResMut<Score>,
-    asset_server: Res<AssetServer>,
+    audio_handles: Res<GameAudioHandles>,
 ) {
     for (laser_entity, laser_transform, mut projectile) in &mut query_laser {
         if projectile.owner != ProjectileOwner::Player {
@@ -113,7 +87,7 @@ pub fn laser_hit_enemy(
             }
             score.0 += enemy_points(enemy_type);
             commands.spawn((
-                AudioPlayer::new(asset_server.load("sfx/explosion.ogg")),
+                AudioPlayer::new(audio_handles.explosion.clone()),
                 PlaybackSettings::DESPAWN,
             ));
 
@@ -130,30 +104,7 @@ pub fn laser_hit_enemy(
     }
 }
 
-pub fn enemy_projectile_hit_player(
-    mut commands: Commands,
-    query_player: Query<&Transform, With<Player>>,
-    query_projectiles: Query<(Entity, &Transform, &Projectile), (With<Laser>, Without<Dead>)>,
-    mut next_state: ResMut<NextState<GameState>>,
-) {
-    let Ok(player_transform) = query_player.single() else {
-        return;
-    };
-
-    for (projectile_entity, projectile_transform, projectile) in &query_projectiles {
-        if projectile.owner == ProjectileOwner::Enemy
-            && projectile_transform
-                .translation
-                .distance(player_transform.translation)
-                < PLAYER_RADIUS
-        {
-            mark_dead(&mut commands, projectile_entity);
-            return;
-        }
-    }
-}
-
-fn enemy_radius(enemy_type: &EnemyType) -> f32 {
+pub fn enemy_radius(enemy_type: &EnemyType) -> f32 {
     match enemy_type {
         EnemyType::Scout => SCOUT_RADIUS,
         EnemyType::Shooter => SHOOTER_RADIUS,
@@ -169,10 +120,6 @@ fn enemy_points(enemy_type: &EnemyType) -> u32 {
         EnemyType::Medium => 2,
         EnemyType::GigaTank => 5,
     }
-}
-
-pub fn swept_collision_detection(t1: &Transform, t2: &Transform, p1: &Transform, p2: &Transform) {
-    let current_distance = Vec3::abs(t2.translation - t1.translation);
 }
 
 #[cfg(test)]

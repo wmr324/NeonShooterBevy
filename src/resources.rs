@@ -2,9 +2,33 @@ use bevy::prelude::*;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Language {
+    #[default]
+    English,
+    Polish,
+}
+
+impl Language {
+    pub fn toggle(&mut self) {
+        *self = match self {
+            Language::English => Language::Polish,
+            Language::Polish => Language::English,
+        };
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Language::English => "LANGUAGE: ENGLISH",
+            Language::Polish => "JĘZYK: POLSKI",
+        }
+    }
+}
+
 #[derive(Resource)]
 pub struct GameAudioHandles {
     pub laser_shot: Handle<AudioSource>,
+    pub explosion: Handle<AudioSource>,
 }
 
 #[derive(Resource, Default)]
@@ -63,7 +87,10 @@ pub struct FireRateTimer(pub Timer);
 
 impl Default for FireRateTimer {
     fn default() -> Self {
-        Self(Timer::from_seconds(0.15, TimerMode::Repeating))
+        Self(Timer::from_seconds(
+            crate::config::DEFAULT_FIRE_RATE,
+            TimerMode::Repeating,
+        ))
     }
 }
 
@@ -72,7 +99,10 @@ pub struct EnemySpawnTimer(pub Timer);
 
 impl Default for EnemySpawnTimer {
     fn default() -> Self {
-        Self(Timer::from_seconds(3.0, TimerMode::Repeating))
+        Self(Timer::from_seconds(
+            crate::config::DEFAULT_WAVE_SPAWN_INTERVAL,
+            TimerMode::Repeating,
+        ))
     }
 }
 
@@ -81,7 +111,10 @@ pub struct PowerupSpawnTimer(pub Timer);
 
 impl Default for PowerupSpawnTimer {
     fn default() -> Self {
-        Self(Timer::from_seconds(7.0, TimerMode::Repeating))
+        Self(Timer::from_seconds(
+            crate::config::DEFAULT_POWERUP_INTERVAL,
+            TimerMode::Repeating,
+        ))
     }
 }
 
@@ -138,7 +171,19 @@ impl WaveState {
 
 #[cfg(test)]
 mod tests {
-    use super::{HighScore, load_high_score, save_high_score, WaveState};
+    use super::{HighScore, Language, load_high_score, save_high_score, WaveState};
+
+    #[test]
+    fn language_toggles_between_english_and_polish() {
+        let mut lang = Language::default();
+        assert_eq!(lang, Language::English);
+
+        lang.toggle();
+        assert_eq!(lang, Language::Polish);
+
+        lang.toggle();
+        assert_eq!(lang, Language::English);
+    }
 
     #[test]
     fn high_score_updates_only_for_higher_scores() {

@@ -1,4 +1,6 @@
+use crate::collision::enemy_radius;
 use crate::components::*;
+use crate::player::PLAYER_RADIUS;
 use bevy::prelude::*;
 
 pub struct DamagePlugin;
@@ -60,8 +62,8 @@ pub fn apply_player_damage(
         return;
     };
 
-    for (enemy_entity, enemy_transform, _) in &query_enemy {
-        let hit_distance = 28.0;
+    for (enemy_entity, enemy_transform, enemy_type) in &query_enemy {
+        let hit_distance = PLAYER_RADIUS + enemy_radius(enemy_type);
         if enemy_transform
             .translation
             .distance(player_transform.translation)
@@ -86,13 +88,13 @@ pub fn handle_player_death(
     mut next_state: ResMut<NextState<GameState>>,
     player_query: Query<&PlayerStats, With<Player>>,
 ) {
-    for player_stats in &player_query {
-        if player_stats.health > 0 {
-            return;
-        }
-    }
+    let Ok(player_stats) = player_query.single() else {
+        return;
+    };
 
-    next_state.set(GameState::GameOver);
+    if player_stats.health == 0 {
+        next_state.set(GameState::GameOver);
+    }
 }
 
 #[cfg(test)]
@@ -167,5 +169,39 @@ mod tests {
         assert_eq!(stats.shield, 0);
         assert_eq!(stats.health, stats.max_health);
         assert!(app.world().get::<Dead>(enemy).is_some());
+    }
+
+    #[test]
+    fn giga_tank_uses_larger_contact_hitbox_than_scout() {
+        let mut app = App::new();
+        app.add_systems(Update, apply_player_damage);
+
+        let player = app
+            .world_mut()
+            .spawn((Player, Transform::default(), PlayerStats::default()))
+            .id();
+        let scout = app
+            .world_mut()
+            .spawn((
+                Enemy,
+                EnemyType::Scout,
+                Transform::from_xyz(40.0, 0.0, 0.0),
+            ))
+            .id();
+        let giga = app
+            .world_mut()
+            .spawn((
+                Enemy,
+                EnemyType::GigaTank,
+                Transform::from_xyz(-40.0, 0.0, 0.0),
+            ))
+            .id();
+
+        app.update();
+
+        let stats = app.world().get::<PlayerStats>(player).unwrap();
+        assert_eq!(stats.health, stats.max_health - 1);
+        assert!(app.world().get::<Dead>(scout).is_none());
+        assert!(app.world().get::<Dead>(giga).is_some());
     }
 }

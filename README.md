@@ -11,9 +11,8 @@ The player moves through an arena, shoots enemies, collects power-ups, and survi
 - Enemy waves with increasing difficulty
 - Multiple enemy behaviors:
   - chasing scouts
-  - stationary shooting enemies
+  - strafing shooting enemies
   - sinusoidal movement
-  - strafing enemies
 - Health and shield system
 - Weapon upgrades:
   - rapid fire
@@ -22,7 +21,7 @@ The player moves through an arena, shoots enemies, collects power-ups, and survi
 - Heal and shield power-ups
 - Score and persistent high score
 - Pause screen
-- Menu and Game Over screens
+- Menu, Options (with English / Polish language toggle), and Game Over screens
 - Particle effects and neon visual style
 - Explosion and laser sound effects
 - Bloom post-processing
@@ -124,6 +123,8 @@ If no saved score exists or the file cannot be read, the high score starts at `0
 
 ## License
 
-License for the game's source code has not been selected yet.
+This project's source code is licensed under the MIT License — see [LICENSE](LICENSE) for details.
 
-The bundled Roboto font is third-party content and must be published only with its applicable license and attribution information. Add the font's license file before publishing the repository.
+### Third-Party Assets
+
+- **Roboto** (`assets/fonts/Roboto-Regular.ttf`) — Copyright 2011 The Roboto Project Authors, licensed under the SIL Open Font License, Version 1.1 (see [assets/fonts/OFL.txt](assets/fonts/OFL.txt)).

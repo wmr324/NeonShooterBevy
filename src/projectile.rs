@@ -1,4 +1,5 @@
 use crate::components::*;
+use crate::config::DEFAULT_FIRE_RATE;
 use crate::resources::{FireRateTimer, GameAudioHandles};
 use bevy::prelude::*;
 
@@ -22,7 +23,6 @@ pub fn shoot_laser(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
     query_player: Query<(&Transform, &PlayerStats), With<Player>>,
-    _asset_server: Res<AssetServer>,
     audio_handles: Res<GameAudioHandles>,
     time: Res<Time>,
     mut fire_timer: ResMut<FireRateTimer>,
@@ -62,7 +62,7 @@ pub fn shoot_laser(
                 );
             }
 
-            let fire_delay = 0.15 / player_stats.fire_rate_multiplier.max(0.5);
+            let fire_delay = DEFAULT_FIRE_RATE / player_stats.fire_rate_multiplier.max(0.5);
             fire_timer
                 .0
                 .set_duration(std::time::Duration::from_secs_f32(fire_delay));

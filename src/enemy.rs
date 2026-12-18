@@ -5,7 +5,6 @@ use crate::resources::{EnemySpawnTimer, WaveState};
 use bevy::prelude::*;
 use rand::RngExt;
 
-#[derive(Component)]
 pub struct EnemyPlugin;
 
 impl Plugin for EnemyPlugin {
@@ -240,7 +239,7 @@ pub fn spawn_enemy_wave(
             GIGA_COLOR,
         )
     } else {
-        unreachable!("Szanse pojawiania się wrogów powinny sumować się do 100");
+        unreachable!("Enemy spawn chances should sum to 100");
     };
 
     let shape: Mesh = match &enemy_type {

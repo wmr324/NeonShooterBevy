@@ -44,6 +44,7 @@ fn main() {
         .init_state::<PauseState>()
         .init_resource::<Score>()
         .init_resource::<HighScore>()
+        .init_resource::<Language>()
         .add_plugins((
             BackgroundPlugin,
             PlayerPlugin,
@@ -74,23 +75,33 @@ fn spawn_level(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
     asset_server: Res<AssetServer>,
+    language: Res<Language>,
     mut score: ResMut<Score>,
     mut wave_state: ResMut<WaveState>,
+    mut enemy_spawn_timer: ResMut<EnemySpawnTimer>,
+    mut powerup_spawn_timer: ResMut<PowerupSpawnTimer>,
+    mut fire_rate_timer: ResMut<FireRateTimer>,
+    mut pause_state: ResMut<NextState<PauseState>>,
 ) {
     score.0 = 0;
     wave_state.start_wave(1);
+    *enemy_spawn_timer = EnemySpawnTimer::default();
+    *powerup_spawn_timer = PowerupSpawnTimer::default();
+    *fire_rate_timer = FireRateTimer::default();
+    pause_state.set(PauseState::Off);
 
     // Add the gameplay camera and bloom effect.
     commands.spawn((Camera2d, Bloom::default(), OnGameScreen));
 
     commands.insert_resource(GameAudioHandles {
         laser_shot: asset_server.load("sfx/laser_shot.ogg"),
+        explosion: asset_server.load("sfx/explosion.ogg"),
     });
 
     // Spawn the player and initialize the HUD.
     spawn_player(&mut commands, &mut meshes, &mut materials);
 
-    setup_hud(&mut commands, &asset_server);
+    setup_hud(&mut commands, &asset_server, *language);
 }
 
 fn despawn_screen(mut commands: Commands, query: Query<Entity, With<OnGameScreen>>) {

@@ -2,7 +2,9 @@
 name = "neon_shooter_bevy"
 version = "0.1.0"
 edition = "2024"
+description = "A 2D neon survival arena shooter built with Rust and Bevy"
+license = "MIT"
 
 [dependencies]
-bevy = {version = "0.19", features = ["debug"]}
+bevy = "0.19"
 rand = "0.10.2"

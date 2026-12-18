@@ -1,7 +1,5 @@
 use crate::components::*;
-use crate::config::BOUNDS_X;
-use crate::config::BOUNDS_Y;
-use crate::weapons::WeaponState;
+use crate::config::{BOUNDS_X, BOUNDS_Y};
 use bevy::prelude::*;
 
 pub struct PlayerPlugin;
@@ -43,7 +41,6 @@ pub fn spawn_player(
     commands.spawn((
         Player,
         PlayerStats::default(),
-        WeaponState::default(),
         OnGameScreen,
         Speed(400.0),
         Mesh2d(meshes.add(triangle_mesh)),

@@ -1,6 +1,6 @@
 use crate::components::*;
 use crate::resources::{
-    high_score_path, save_high_score, HighScore, Score, WaveState,
+    high_score_path, save_high_score, HighScore, Language, Score, WaveState,
 };
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
@@ -11,9 +11,60 @@ pub struct UiPlugin;
 enum MenuAction {
     Start,
     Options,
+    ToggleLanguage,
     Exit,
     Back,
 }
+
+#[derive(Clone, Copy)]
+enum TextKey {
+    Subtitle,
+    Start,
+    Options,
+    Exit,
+    Back,
+    Language,
+    Controls,
+    Pause,
+    GameOver,
+    NewHighScore,
+    RestartHint,
+}
+
+impl TextKey {
+    fn resolve(self, language: Language) -> &'static str {
+        match (self, language) {
+            (TextKey::Subtitle, Language::English) => "SURVIVE THE NEON STORM",
+            (TextKey::Subtitle, Language::Polish) => "PRZETRWAJ NEONOWĄ BURZĘ",
+            (TextKey::Start, Language::English) => "START",
+            (TextKey::Start, Language::Polish) => "START",
+            (TextKey::Options, Language::English) => "OPTIONS",
+            (TextKey::Options, Language::Polish) => "OPCJE",
+            (TextKey::Exit, Language::English) => "EXIT",
+            (TextKey::Exit, Language::Polish) => "WYJŚCIE",
+            (TextKey::Back, Language::English) => "BACK",
+            (TextKey::Back, Language::Polish) => "POWRÓT",
+            (TextKey::Language, lang) => lang.label(),
+            (TextKey::Controls, Language::English) => {
+                "CONTROLS: WASD / ARROWS - move   |   MOUSE - aim   |   SPACE / LMB - shoot   |   ESC - pause"
+            }
+            (TextKey::Controls, Language::Polish) => {
+                "STEROWANIE: WASD / STRZAŁKI - ruch   |   MYSZ - celowanie   |   SPACJA / LPM - strzał   |   ESC - pauza"
+            }
+            (TextKey::Pause, Language::English) => "PAUSED",
+            (TextKey::Pause, Language::Polish) => "PAUZA",
+            (TextKey::GameOver, Language::English) => "GAME OVER!",
+            (TextKey::GameOver, Language::Polish) => "KONIEC GRY!",
+            (TextKey::NewHighScore, Language::English) => "NEW HIGH SCORE!",
+            (TextKey::NewHighScore, Language::Polish) => "NOWY REKORD!",
+            (TextKey::RestartHint, Language::English) => "Press SPACE to play again",
+            (TextKey::RestartHint, Language::Polish) => "Naciśnij SPACJĘ, aby zagrać ponownie",
+        }
+    }
+}
+
+#[derive(Component)]
+struct LocalizedText(TextKey);
 
 #[derive(Component)]
 struct OptionsPanel;
@@ -40,6 +91,7 @@ impl Plugin for UiPlugin {
                 Update,
                 (menu_input, menu_button_system).run_if(in_state(GameState::Menu)),
             )
+            .add_systems(Update, update_localized_texts)
             .add_systems(OnEnter(GameState::GameOver), setup_game_over)
             .add_systems(
                 Update,
@@ -62,7 +114,11 @@ impl Plugin for UiPlugin {
     }
 }
 
-pub fn setup_menu(mut commands: Commands, asset_server: Res<AssetServer>) {
+pub fn setup_menu(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    language: Res<Language>,
+) {
     commands.spawn((Camera2d, OnGameScreen));
 
     commands
@@ -90,22 +146,58 @@ pub fn setup_menu(mut commands: Commands, asset_server: Res<AssetServer>) {
             ));
 
             parent.spawn((
-                Text::new("SURVIVE THE NEON STORM"),
+                Text::new(TextKey::Subtitle.resolve(*language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(18.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.6, 0.7, 0.8)),
+                LocalizedText(TextKey::Subtitle),
             ));
 
-            spawn_menu_button(parent, &asset_server, "START", MenuAction::Start);
-            spawn_menu_button(parent, &asset_server, "OPCJE", MenuAction::Options);
-            spawn_menu_button(parent, &asset_server, "WYJŚCIE", MenuAction::Exit);
+            spawn_menu_button(
+                parent,
+                &asset_server,
+                TextKey::Start,
+                *language,
+                MenuAction::Start,
+            );
+            spawn_menu_button(
+                parent,
+                &asset_server,
+                TextKey::Options,
+                *language,
+                MenuAction::Options,
+            );
+            spawn_menu_button(
+                parent,
+                &asset_server,
+                TextKey::Exit,
+                *language,
+                MenuAction::Exit,
+            );
         });
 }
 
-pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
+pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer, language: Language) {
+    let (wave, score, shield, weapon, upgrades) = match language {
+        Language::English => (
+            "WAVE: 1",
+            "SCORE: 0",
+            "SHIELD: 0",
+            "WEAPON: LVL 1",
+            "UPGRADES: none",
+        ),
+        Language::Polish => (
+            "FALA: 1",
+            "WYNIK: 0",
+            "TARCZA: 0",
+            "BROŃ: LVL 1",
+            "ULEPSZENIA: brak",
+        ),
+    };
+
     commands
         .spawn((
             Node {
@@ -122,7 +214,7 @@ pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
             spawn_hud_text(
                 hud,
                 asset_server,
-                "FALA: 1",
+                wave,
                 24.0,
                 Color::srgb(1.0, 0.7, 0.2),
                 Some(WaveText),
@@ -130,7 +222,7 @@ pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
             spawn_hud_text(
                 hud,
                 asset_server,
-                "WYNIK: 0",
+                score,
                 24.0,
                 Color::WHITE,
                 Some(ScoreText),
@@ -146,7 +238,7 @@ pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
             spawn_hud_text(
                 hud,
                 asset_server,
-                "TARCZA: 0",
+                shield,
                 21.0,
                 Color::srgb(0.3, 0.8, 1.0),
                 Some(ShieldText),
@@ -154,7 +246,7 @@ pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
             spawn_hud_text(
                 hud,
                 asset_server,
-                "BROŃ: LVL 1",
+                weapon,
                 21.0,
                 Color::srgb(1.0, 0.85, 0.25),
                 Some(WeaponText),
@@ -162,7 +254,7 @@ pub fn setup_hud(commands: &mut Commands, asset_server: &AssetServer) {
             spawn_hud_text(
                 hud,
                 asset_server,
-                "ULEPSZENIA: brak",
+                upgrades,
                 18.0,
                 Color::srgb(0.9, 0.5, 1.0),
                 Some(PowerupsText),
@@ -196,7 +288,8 @@ fn spawn_hud_text<T: Component>(
 fn spawn_menu_button(
     parent: &mut ChildSpawnerCommands,
     asset_server: &AssetServer,
-    label: &str,
+    label_key: TextKey,
+    language: Language,
     action: MenuAction,
 ) {
     parent
@@ -204,7 +297,7 @@ fn spawn_menu_button(
             Button,
             action,
             Node {
-                width: Val::Px(280.0),
+                width: Val::Px(320.0),
                 height: Val::Px(58.0),
                 margin: UiRect::all(Val::Px(8.0)),
                 justify_content: JustifyContent::Center,
@@ -215,15 +308,29 @@ fn spawn_menu_button(
         ))
         .with_children(|button| {
             button.spawn((
-                Text::new(label),
+                Text::new(label_key.resolve(language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(24.0),
                     ..default()
                 },
                 TextColor(Color::WHITE),
+                LocalizedText(label_key),
             ));
         });
+}
+
+fn update_localized_texts(
+    language: Res<Language>,
+    mut query: Query<(&mut Text, &LocalizedText)>,
+) {
+    if !language.is_changed() {
+        return;
+    }
+
+    for (mut text, localized) in &mut query {
+        text.0 = localized.0.resolve(*language).to_string();
+    }
 }
 
 pub fn menu_input(
@@ -244,6 +351,7 @@ fn menu_button_system(
     >,
     mut next_state: ResMut<NextState<GameState>>,
     mut options_query: Query<&mut Visibility, With<OptionsPanel>>,
+    mut language: ResMut<Language>,
     asset_server: Res<AssetServer>,
 ) {
     for (interaction, mut background, action) in &mut interaction_query {
@@ -254,8 +362,11 @@ fn menu_button_system(
                     if let Some(mut visibility) = options_query.iter_mut().next() {
                         *visibility = Visibility::Visible;
                     } else {
-                        spawn_options_panel(&mut commands, &asset_server);
+                        spawn_options_panel(&mut commands, &asset_server, *language);
                     }
+                }
+                MenuAction::ToggleLanguage => {
+                    language.toggle();
                 }
                 MenuAction::Exit => {
                     exit.write(AppExit::Success);
@@ -272,7 +383,11 @@ fn menu_button_system(
     }
 }
 
-fn spawn_options_panel(commands: &mut Commands, asset_server: &AssetServer) {
+fn spawn_options_panel(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    language: Language,
+) {
     commands
         .spawn((
             Node {
@@ -282,6 +397,7 @@ fn spawn_options_panel(commands: &mut Commands, asset_server: &AssetServer) {
                 flex_direction: FlexDirection::Column,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
+                row_gap: Val::Px(12.0),
                 ..default()
             },
             OptionsPanel,
@@ -292,24 +408,33 @@ fn spawn_options_panel(commands: &mut Commands, asset_server: &AssetServer) {
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new("OPCJE"),
+                Text::new(TextKey::Options.resolve(language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(48.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.1, 0.9, 1.0)),
+                LocalizedText(TextKey::Options),
             ));
             panel.spawn((
-                Text::new("STEROWANIE: WASD / STRZAŁKI - ruch    MYSZ - celowanie"),
+                Text::new(TextKey::Controls.resolve(language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
-                    font_size: FontSize::Px(20.0),
+                    font_size: FontSize::Px(18.0),
                     ..default()
                 },
                 TextColor(Color::WHITE),
+                LocalizedText(TextKey::Controls),
             ));
-            spawn_menu_button(panel, asset_server, "POWRÓT", MenuAction::Back);
+            spawn_menu_button(
+                panel,
+                asset_server,
+                TextKey::Language,
+                language,
+                MenuAction::ToggleLanguage,
+            );
+            spawn_menu_button(panel, asset_server, TextKey::Back, language, MenuAction::Back);
         });
 }
 
@@ -325,6 +450,7 @@ pub fn game_over_input(
 pub fn setup_game_over(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
+    language: Res<Language>,
     score: Res<Score>,
     mut high_score: ResMut<HighScore>,
 ) {
@@ -334,6 +460,17 @@ pub fn setup_game_over(
             eprintln!("Could not save high score: {error}");
         }
     }
+
+    let (score_line, high_score_line) = match *language {
+        Language::English => (
+            format!("Your score: {}", score.0),
+            format!("High score: {}", high_score.0),
+        ),
+        Language::Polish => (
+            format!("Twój wynik: {}", score.0),
+            format!("Rekord: {}", high_score.0),
+        ),
+    };
 
     commands.spawn((Camera2d, OnGameScreen));
 
@@ -351,7 +488,7 @@ pub fn setup_game_over(
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::new("KONIEC GRY!"),
+                Text::new(TextKey::GameOver.resolve(*language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(60.0),
@@ -359,10 +496,11 @@ pub fn setup_game_over(
                 },
                 TextColor(Color::srgb(1.0, 0.2, 0.2)),
                 GameOverText,
+                LocalizedText(TextKey::GameOver),
             ));
 
             parent.spawn((
-                Text::new(format!("Twój wynik: {}", score.0)),
+                Text::new(score_line),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(35.0),
@@ -372,7 +510,7 @@ pub fn setup_game_over(
             ));
 
             parent.spawn((
-                Text::new(format!("Rekord: {}", high_score.0)),
+                Text::new(high_score_line),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(30.0),
@@ -383,39 +521,49 @@ pub fn setup_game_over(
 
             if is_new_high_score {
                 parent.spawn((
-                    Text::new("NOWY REKORD!"),
+                    Text::new(TextKey::NewHighScore.resolve(*language)),
                     TextFont {
                         font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                         font_size: FontSize::Px(26.0),
                         ..default()
                     },
                     TextColor(Color::srgb(0.2, 1.0, 0.4)),
+                    LocalizedText(TextKey::NewHighScore),
                 ));
             }
 
             parent.spawn((
-                Text::new("Naciśnij SPACJĘ, aby zagrać ponownie"),
+                Text::new(TextKey::RestartHint.resolve(*language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(25.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.7, 0.7, 0.7)),
+                LocalizedText(TextKey::RestartHint),
             ));
         });
 }
 
-pub fn update_score_ui(score: Res<Score>, mut query_text: Query<&mut Text, With<ScoreText>>) {
-    if score.is_changed() {
+pub fn update_score_ui(
+    score: Res<Score>,
+    language: Res<Language>,
+    mut query_text: Query<&mut Text, With<ScoreText>>,
+) {
+    if score.is_changed() || language.is_changed() {
         if let Ok(mut text) = query_text.single_mut() {
-            text.0 = format!("Wynik: {}", score.0);
+            text.0 = match *language {
+                Language::English => format!("SCORE: {}", score.0),
+                Language::Polish => format!("WYNIK: {}", score.0),
+            };
         }
     }
 }
 
 pub fn update_hud(
-    player_query: Query<&PlayerStats, (With<Player>, Without<Dead>)>,
+    player_query: Query<Ref<PlayerStats>, (With<Player>, Without<Dead>)>,
     wave_state: Res<WaveState>,
+    language: Res<Language>,
     mut hud_query: Query<(
         &mut Text,
         Option<&WaveText>,
@@ -429,31 +577,64 @@ pub fn update_hud(
         return;
     };
 
+    if !stats.is_changed() && !wave_state.is_changed() && !language.is_changed() {
+        return;
+    }
+
     let filled = "#".repeat(stats.health as usize);
     let empty = "-".repeat(stats.max_health.saturating_sub(stats.health) as usize);
-    let wave_text = format!("FALA: {}", wave_state.current_wave);
     let health_text = format!(
         "HP: [{}{}] {}/{}",
         filled, empty, stats.health, stats.max_health
     );
-    let shield_text = format!("TARCZA: {}", stats.shield);
-    let weapon_text = format!("BROŃ: LVL {}", stats.weapon_level);
 
-    let mut active = Vec::new();
-    if stats.fire_rate_multiplier > 1.0 {
-        active.push(format!("OGIEŃ x{:.2}", stats.fire_rate_multiplier));
-    }
-    if stats.spread_count > 0 {
-        active.push(format!("ROZPRYSK x{}", stats.spread_count));
-    }
-    if stats.pierce_count > 0 {
-        active.push(format!("PRZEBICIE x{}", stats.pierce_count));
-    }
-
-    let powerups_text = if active.is_empty() {
-        "ULEPSZENIA: brak".to_string()
-    } else {
-        format!("ULEPSZENIA: {}", active.join("  |  "))
+    let (wave_text, shield_text, weapon_text, powerups_text) = match *language {
+        Language::English => {
+            let mut active = Vec::new();
+            if stats.fire_rate_multiplier > 1.0 {
+                active.push(format!("FIRE x{:.2}", stats.fire_rate_multiplier));
+            }
+            if stats.spread_count > 0 {
+                active.push(format!("SPREAD x{}", stats.spread_count));
+            }
+            if stats.pierce_count > 0 {
+                active.push(format!("PIERCE x{}", stats.pierce_count));
+            }
+            let powerups = if active.is_empty() {
+                "UPGRADES: none".to_string()
+            } else {
+                format!("UPGRADES: {}", active.join("  |  "))
+            };
+            (
+                format!("WAVE: {}", wave_state.current_wave),
+                format!("SHIELD: {}", stats.shield),
+                format!("WEAPON: LVL {}", stats.weapon_level),
+                powerups,
+            )
+        }
+        Language::Polish => {
+            let mut active = Vec::new();
+            if stats.fire_rate_multiplier > 1.0 {
+                active.push(format!("OGIEŃ x{:.2}", stats.fire_rate_multiplier));
+            }
+            if stats.spread_count > 0 {
+                active.push(format!("ROZPRYSK x{}", stats.spread_count));
+            }
+            if stats.pierce_count > 0 {
+                active.push(format!("PRZEBICIE x{}", stats.pierce_count));
+            }
+            let powerups = if active.is_empty() {
+                "ULEPSZENIA: brak".to_string()
+            } else {
+                format!("ULEPSZENIA: {}", active.join("  |  "))
+            };
+            (
+                format!("FALA: {}", wave_state.current_wave),
+                format!("TARCZA: {}", stats.shield),
+                format!("BROŃ: LVL {}", stats.weapon_level),
+                powerups,
+            )
+        }
     };
 
     for (mut text, wave_marker, health_marker, shield_marker, weapon_marker, powerups_marker) in
@@ -473,7 +654,11 @@ pub fn update_hud(
     }
 }
 
-pub fn setup_pause_screen(mut commands: Commands, asset_server: Res<AssetServer>) {
+pub fn setup_pause_screen(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    language: Res<Language>,
+) {
     commands
         .spawn((
             Node {
@@ -489,7 +674,7 @@ pub fn setup_pause_screen(mut commands: Commands, asset_server: Res<AssetServer>
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::new("PAUZA"),
+                Text::new(TextKey::Pause.resolve(*language)),
                 TextFont {
                     font: FontSource::Handle(asset_server.load("fonts/Roboto-Regular.ttf")),
                     font_size: FontSize::Px(60.0),
@@ -497,6 +682,7 @@ pub fn setup_pause_screen(mut commands: Commands, asset_server: Res<AssetServer>
                 },
                 TextColor(Color::srgb(0.7, 0.7, 0.7)),
                 PauseText,
+                LocalizedText(TextKey::Pause),
             ));
         });
 }

@@ -35,7 +35,7 @@ fn fragment(in: FragmentInput) -> @location(0) vec4<f32> {
     let line_intensity = smoothstep(material.line_thickness, 0.0, dist_to_edge);
     
     let pulse = 0.85 + 0.15 * sin(material.time * 2.0);
-    let color_mix = sin(static_pos.y * 0.0005 + material.time * 0.2);
+    let color_mix = sin(static_pos.y * 0.0005 + material.time * 0.2) * 0.5 + 0.5;
     let final_neon_color = mix(material.color_a, material.color_b, color_mix);
     
     let glow = exp(-dist_to_edge * 0.1) * 0.05;

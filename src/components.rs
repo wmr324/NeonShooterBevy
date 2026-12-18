@@ -18,34 +18,6 @@ pub enum PauseState {
 // ----
 
 // -- COMPONENTS --
-#[allow(dead_code)]
-#[derive(Bundle)]
-pub struct ProjectileBundle {
-    projectile: Projectile,
-    laser: Laser,
-    speed: Speed,
-    velocity: Velocity,
-    lifetime: Lifetime,
-    on_screen: OnGameScreen,
-    mesh: Mesh2d,
-    material: MeshMaterial2d<ColorMaterial>,
-    transform: Transform,
-}
-
-#[allow(dead_code)]
-#[derive(Bundle)]
-pub struct EnemyBundle {
-    enemy: Enemy,
-    enemy_type: EnemyType,
-    health: Health,
-    speed: Speed,
-    on_screen: OnGameScreen,
-    mesh: Mesh2d,
-    material: MeshMaterial2d<ColorMaterial>,
-    transform: Transform,
-    fire_timer: EnemyFireTimer,
-}
-
 #[derive(Component)]
 pub struct Enemy;
 
@@ -102,10 +74,6 @@ pub struct Sinusoidal {
     pub base_direction: Vec2,
 }
 
-#[allow(dead_code)]
-#[derive(Component)]
-pub struct Orbiting;
-
 #[derive(Component)]
 pub struct Lifetime(pub Timer);
 // The entity is marked as dead when this timer finishes.
@@ -150,9 +118,6 @@ impl Default for PlayerStats {
         }
     }
 }
-
-#[derive(Component)]
-pub struct PreviousPosition(Transform);
 
 #[derive(Component)]
 pub struct Projectile {
